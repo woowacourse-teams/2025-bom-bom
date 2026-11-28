@@ -183,6 +183,33 @@ MEMBER_SIGNUP_SOURCE = TableSpec(
     mode=SNAPSHOT,
 )
 
+# 문해력 평가 이벤트 시도(로그인 없이 참여). 제출·닉네임 등록으로 행이 바뀌어 전체 교체로 옮긴다.
+# 닉네임은 가져오지 않고 등록 시각만 가져온다. visitor_id는 브라우저가 만든 무작위 값이라 개인정보가 아니다.
+LITERACY_QUIZ_ATTEMPT = TableSpec(
+    name="literacy_quiz_attempt",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("attempt_code", "STRING"),
+        Column("visitor_id", "STRING"),
+        Column("member_id", "INT64"),
+        Column("invited_by_code", "STRING"),
+        Column("entry_source", "STRING"),
+        Column("platform", "STRING"),
+        Column("ranked", "INT64"),
+        Column("hidden", "INT64"),
+        Column("started_at", "DATETIME"),
+        Column("submitted_at", "DATETIME"),
+        Column("correct_count", "INT64"),
+        Column("elapsed_seconds", "INT64"),
+        Column("answers", "STRING"),
+        Column("nickname_registered_at", "DATETIME"),
+        Column("created_at", "DATETIME"),
+    ),
+    mode=SNAPSHOT,
+    chunk_size=5000,
+)
+
 TABLES = {
     spec.name: spec
     for spec in (
@@ -194,6 +221,7 @@ TABLES = {
         CATEGORY,
         WITHDRAWN_MEMBER,
         MEMBER_SIGNUP_SOURCE,
+        LITERACY_QUIZ_ATTEMPT,
     )
 }
 

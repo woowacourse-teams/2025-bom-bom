@@ -26,6 +26,7 @@ public enum ErrorDetail {
     MISSING_REQUESTER_IDENTIFIER(HttpStatus.BAD_REQUEST, "M013", "회원 또는 게스트 식별값이 필요합니다."),
     MULTIPART_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "M014", "업로드 가능한 파일 크기를 초과했습니다."),
     IMAGE_UPLOAD_RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "M015", "이미지 업로드 횟수 제한을 초과했습니다. 잠시 후 다시 시도해주세요."),
+    LITERACY_QUIZ_START_RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "M016", "문해력 평가 시작 횟수 제한을 초과했습니다. 잠시 후 다시 시도해주세요."),
 
     /*
      * J : 인증
@@ -40,6 +41,13 @@ public enum ErrorDetail {
     WITHDRAWN_MEMBER(HttpStatus.BAD_REQUEST, "J008", "이미 탈퇴한 회원입니다."),
     INVALID_NICKNAME_FORMAT(HttpStatus.BAD_REQUEST, "J009", "잘못된 닉네임 형식입니다."),
     INVALID_EMAIL_FORMAT(HttpStatus.BAD_REQUEST, "J009", "잘못된 이메일 형식입니다."),
+
+    /*
+     * L : 문해력 평가
+     */
+    LITERACY_QUIZ_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "L001", "이미 제출한 도전입니다."),
+    LITERACY_QUIZ_NICKNAME_NOT_ALLOWED(HttpStatus.CONFLICT, "L002", "제출을 마친 첫 도전만 랭킹에 등록할 수 있습니다."),
+    INVALID_LITERACY_QUIZ_NICKNAME(HttpStatus.BAD_REQUEST, "L003", "사용할 수 없는 닉네임입니다."),
 
     /*
      * G : 인가

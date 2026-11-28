@@ -47,6 +47,9 @@ import me.bombom.api.v1.reading.repository.MemberReadTokenBucketRepository;
 import me.bombom.api.v1.subscribe.domain.NewsletterSubscriptionCount;
 import me.bombom.api.v1.subscribe.domain.Subscribe;
 import me.bombom.api.v1.subscribe.repository.NewsletterSubscriptionCountRepository;
+import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizAttempt;
+import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizPlatform;
+import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
 import me.bombom.api.v1.signupsource.domain.MemberSignupSource;
 import me.bombom.api.v1.signupsource.domain.SignupSource;
 import me.bombom.api.v1.signupsource.repository.MemberSignupSourceRepository;
@@ -129,6 +132,33 @@ class WithdrawDataCleanupServiceTest {
 
     @Autowired
     private MemberSignupSourceRepository memberSignupSourceRepository;
+
+    @Autowired
+    private LiteracyQuizAttemptRepository literacyQuizAttemptRepository;
+
+    @Test
+    void 탈퇴하면_문해력_평가_시도의_회원_연결만_끊고_기록은_남긴다() {
+        // given
+        Member member = memberRepository.save(TestFixture.uniqueMemberFixture());
+        LiteracyQuizAttempt attempt = literacyQuizAttemptRepository.save(LiteracyQuizAttempt.builder()
+                .attemptCode("WDRAWN23")
+                .visitorId("visitor-withdraw")
+                .memberId(member.getId())
+                .platform(LiteracyQuizPlatform.WEB)
+                .ranked(true)
+                .startedAt(LocalDateTime.of(2026, 11, 28, 12, 0))
+                .build());
+
+        // when
+        withdrawDataCleanupService.cleanupByMemberId(member.getId());
+
+        // then
+        LiteracyQuizAttempt cleaned = literacyQuizAttemptRepository.findById(attempt.getId()).orElseThrow();
+        assertSoftly(softly -> {
+            softly.assertThat(cleaned.getMemberId()).isNull();
+            softly.assertThat(cleaned.getVisitorId()).isEqualTo("visitor-withdraw");
+        });
+    }
 
     @Test
     void 탈퇴하면_가입_경로_직접_입력만_지우고_가입_경로는_남긴다() {

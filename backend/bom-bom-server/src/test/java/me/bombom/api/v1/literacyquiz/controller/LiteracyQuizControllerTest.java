@@ -719,7 +719,7 @@ class LiteracyQuizControllerTest {
 
             assertSoftly(softly -> {
                 softly.assertThat(html).contains("<meta property=\"og:title\" content=\"제1회 봄봄 문해력 평가\">");
-                softly.assertThat(html).contains("content=\"https://www.bombom.news/assets/bombom.png\"");
+                softly.assertThat(html).contains("content=\"https://www.bombom.news/assets/png/og-image.png\"");
                 softly.assertThat(html).contains("url=https://www.bombom.news/literacy\">");
                 softly.assertThat(html).doesNotContain("og-challenge-");
                 softly.assertThat(html).doesNotContain(attemptCode);

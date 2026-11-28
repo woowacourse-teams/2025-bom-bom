@@ -19,7 +19,7 @@ public class LiteracyQuizChallengePageRenderer {
     private static final String CHALLENGE_QUERY =
             "&utm_source=literacy_challenge&utm_medium=share&utm_campaign=literacy_quiz_1";
     private static final String CHALLENGE_IMAGE_PATH = "/assets/png/literacy/og-challenge-%d.png";
-    private static final String DEFAULT_IMAGE_PATH = "/assets/bombom.png";
+    private static final String DEFAULT_IMAGE_PATH = "/assets/png/og-image.png";
     private static final String QUIZ_TITLE = "제1회 봄봄 문해력 평가";
     private static final String QUIZ_DESCRIPTION = "5문항·5분, 설명서·규정·법조문을 제대로 읽고 있을까요? 제1회 봄봄 문해력 평가";
     private static final String QUIZ_SUFFIX = "! 제1회 봄봄 문해력 평가 (5문항·5분)";

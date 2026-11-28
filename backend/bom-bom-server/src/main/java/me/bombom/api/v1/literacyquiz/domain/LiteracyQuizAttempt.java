@@ -58,6 +58,12 @@ public class LiteracyQuizAttempt extends BaseEntity {
     @Column(nullable = false)
     private boolean ranked;
 
+    /**
+     * 운영자가 SQL로만 바꾼다. true면 순위·참여자 수·랭킹에서 빠진다.
+     */
+    @Column(nullable = false)
+    private boolean hidden;
+
     @Column(nullable = false)
     private LocalDateTime startedAt;
 
@@ -106,10 +112,26 @@ public class LiteracyQuizAttempt extends BaseEntity {
         return nickname != null;
     }
 
+    public boolean isOwnedBy(String visitorId) {
+        return this.visitorId.equals(visitorId);
+    }
+
+    /**
+     * 다른 사람에게 보이는 랭킹 목록에 드는지. 숨긴 기록은 본인 화면에서만 순위가 보인다.
+     */
+    public boolean isListed() {
+        return ranked && !hidden && nickname != null;
+    }
+
     /**
      * 걸린 시간은 서버가 시작 시각부터 제출 시각까지로 계산하고 최대 1시간으로 자른다.
+     * minRankedSeconds보다 빨리 제출하면 정상 풀이로 보기 어려워 순위에서 뺀다.
      */
-    public void submit(@NonNull LiteracyQuizAnswers literacyQuizAnswers, @NonNull LocalDateTime now) {
+    public void submit(
+            @NonNull LiteracyQuizAnswers literacyQuizAnswers,
+            @NonNull LocalDateTime now,
+            int minRankedSeconds
+    ) {
         if (isSubmitted()) {
             throw new CIllegalArgumentException(ErrorDetail.LITERACY_QUIZ_ALREADY_SUBMITTED)
                     .addContext("attemptCode", attemptCode);
@@ -119,6 +141,9 @@ public class LiteracyQuizAttempt extends BaseEntity {
         this.correctCount = literacyQuizAnswers.countCorrect();
         this.answers = literacyQuizAnswers.toStoredValue();
         this.submittedAt = now;
+        if (elapsedSeconds < minRankedSeconds) {
+            this.ranked = false;
+        }
     }
 
     /**

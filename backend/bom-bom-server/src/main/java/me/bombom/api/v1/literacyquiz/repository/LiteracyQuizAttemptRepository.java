@@ -14,7 +14,8 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * 랭킹 순서: 맞힌 개수 내림차순 → 걸린 시간 오름차순 → 먼저 제출한 순 → id 오름차순.
- * 랭킹에 드는 시도는 닉네임을 등록한 순위 대상(ranked) 시도뿐이다.
+ * 랭킹에 드는 시도는 닉네임을 등록했고 숨기지 않은(hidden=false) 순위 대상(ranked) 시도뿐이다.
+ * 순위 비교 조건의 마지막 동률 조건(id 비교)이 기준 시도 자신을 빼 주므로 id 제외 조건은 따로 두지 않는다.
  */
 public interface LiteracyQuizAttemptRepository extends JpaRepository<LiteracyQuizAttempt, Long> {
 
@@ -30,21 +31,21 @@ public interface LiteracyQuizAttemptRepository extends JpaRepository<LiteracyQui
 
     boolean existsByMemberId(Long memberId);
 
-    long countByRankedTrueAndSubmittedAtIsNotNull();
+    long countByRankedTrueAndHiddenFalseAndSubmittedAtIsNotNull();
 
     @Query("""
             SELECT a FROM LiteracyQuizAttempt a
-            WHERE a.ranked = true AND a.nickname IS NOT NULL
+            WHERE a.ranked = true AND a.hidden = false AND a.nickname IS NOT NULL
             ORDER BY a.correctCount DESC, a.elapsedSeconds ASC, a.submittedAt ASC, a.id ASC
             """)
     List<LiteracyQuizAttempt> findRegisteredInRankOrder(Pageable pageable);
 
     /**
-     * 기준 기록보다 순위가 높은 등록 시도 수. 기준 시도 자신은 세지 않는다.
+     * 기준 기록보다 순위가 높은 등록 시도 수.
      */
     @Query("""
             SELECT COUNT(a) FROM LiteracyQuizAttempt a
-            WHERE a.ranked = true AND a.nickname IS NOT NULL AND a.id <> :id
+            WHERE a.ranked = true AND a.hidden = false AND a.nickname IS NOT NULL
               AND (a.correctCount > :correctCount
                 OR (a.correctCount = :correctCount AND a.elapsedSeconds < :elapsedSeconds)
                 OR (a.correctCount = :correctCount AND a.elapsedSeconds = :elapsedSeconds AND a.submittedAt < :submittedAt)
@@ -63,7 +64,7 @@ public interface LiteracyQuizAttemptRepository extends JpaRepository<LiteracyQui
      */
     @Query("""
             SELECT a FROM LiteracyQuizAttempt a
-            WHERE a.ranked = true AND a.nickname IS NOT NULL AND a.id <> :id
+            WHERE a.ranked = true AND a.hidden = false AND a.nickname IS NOT NULL
               AND (a.correctCount > :correctCount
                 OR (a.correctCount = :correctCount AND a.elapsedSeconds < :elapsedSeconds)
                 OR (a.correctCount = :correctCount AND a.elapsedSeconds = :elapsedSeconds AND a.submittedAt < :submittedAt)
@@ -84,7 +85,7 @@ public interface LiteracyQuizAttemptRepository extends JpaRepository<LiteracyQui
      */
     @Query("""
             SELECT a FROM LiteracyQuizAttempt a
-            WHERE a.ranked = true AND a.nickname IS NOT NULL AND a.id <> :id
+            WHERE a.ranked = true AND a.hidden = false AND a.nickname IS NOT NULL
               AND (a.correctCount < :correctCount
                 OR (a.correctCount = :correctCount AND a.elapsedSeconds > :elapsedSeconds)
                 OR (a.correctCount = :correctCount AND a.elapsedSeconds = :elapsedSeconds AND a.submittedAt > :submittedAt)

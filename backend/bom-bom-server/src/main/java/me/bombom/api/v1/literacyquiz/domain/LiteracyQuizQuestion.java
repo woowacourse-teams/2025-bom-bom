@@ -39,7 +39,12 @@ public enum LiteracyQuizQuestion {
     private final List<Integer> answer;
     private final String explanation;
 
-    LiteracyQuizQuestion(int number, int choiceCount, List<Integer> answer, String explanation) {
+    LiteracyQuizQuestion(
+            int number,
+            int choiceCount,
+            List<Integer> answer,
+            String explanation
+    ) {
         this.number = number;
         this.choiceCount = choiceCount;
         this.answer = answer;

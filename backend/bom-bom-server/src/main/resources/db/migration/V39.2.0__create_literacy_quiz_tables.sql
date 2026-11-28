@@ -10,6 +10,7 @@ CREATE TABLE literacy_quiz_attempt
     entry_source           VARCHAR(50) NULL,
     platform               VARCHAR(10) NOT NULL,
     ranked                 BOOLEAN     NOT NULL,
+    hidden                 BOOLEAN     NOT NULL DEFAULT FALSE,
     started_at             DATETIME(6) NOT NULL,
     submitted_at           DATETIME(6) NULL,
     correct_count          INT         NULL,
@@ -23,9 +24,10 @@ CREATE TABLE literacy_quiz_attempt
     CONSTRAINT uk_literacy_quiz_attempt_attempt_code UNIQUE (attempt_code)
 );
 
--- 랭킹: 순위 대상(ranked)끼리 맞힌 개수 내림차순, 걸린 시간 오름차순, 먼저 제출한 순
+-- hidden: 운영자가 조작이 의심되는 기록을 SQL로 TRUE로 바꾸면 순위·참여자 수·랭킹에서 빠진다.
+-- 랭킹: 숨기지 않은 순위 대상(ranked)끼리 맞힌 개수 내림차순, 걸린 시간 오름차순, 먼저 제출한 순
 CREATE INDEX idx_literacy_quiz_attempt_ranking
-    ON literacy_quiz_attempt (ranked, correct_count DESC, elapsed_seconds, submitted_at);
+    ON literacy_quiz_attempt (ranked, hidden, correct_count DESC, elapsed_seconds, submitted_at);
 
 -- 첫 시도 판별과 claim
 CREATE INDEX idx_literacy_quiz_attempt_visitor_id ON literacy_quiz_attempt (visitor_id);

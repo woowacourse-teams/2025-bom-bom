@@ -56,7 +56,13 @@ public class LiteracyQuizChallengePageRenderer {
         );
     }
 
-    private String render(String title, String description, String imageUrl, String pageUrl, String redirectUrl) {
+    private String render(
+            String title,
+            String description,
+            String imageUrl,
+            String pageUrl,
+            String redirectUrl
+    ) {
         String escapedTitle = escape(title);
         String escapedDescription = escape(description);
         String escapedImageUrl = escape(imageUrl);

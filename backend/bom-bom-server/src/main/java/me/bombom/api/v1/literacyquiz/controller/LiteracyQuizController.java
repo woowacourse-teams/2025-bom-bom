@@ -16,6 +16,7 @@ import me.bombom.api.v1.literacyquiz.dto.response.LiteracyQuizSubmissionResponse
 import me.bombom.api.v1.literacyquiz.dto.response.LiteracyQuizSummaryResponse;
 import me.bombom.api.v1.literacyquiz.dto.response.StartLiteracyQuizAttemptResponse;
 import me.bombom.api.v1.literacyquiz.service.LiteracyQuizService;
+import me.bombom.api.v1.literacyquiz.service.LiteracyQuizStartRateLimiter;
 import me.bombom.api.v1.member.domain.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class LiteracyQuizController implements LiteracyQuizControllerApi {
 
     private final LiteracyQuizService literacyQuizService;
+    private final LiteracyQuizStartRateLimiter literacyQuizStartRateLimiter;
 
     @Override
     @GetMapping("/summary")
@@ -49,7 +51,9 @@ public class LiteracyQuizController implements LiteracyQuizControllerApi {
             @Valid @RequestBody StartLiteracyQuizAttemptRequest request,
             HttpServletRequest httpServletRequest
     ) {
-        return literacyQuizService.start(member, request, ClientIpResolver.resolve(httpServletRequest));
+        // DB 커넥션을 빌리기 전에 IP당 시작 횟수부터 막는다.
+        literacyQuizStartRateLimiter.acquire(ClientIpResolver.resolve(httpServletRequest));
+        return literacyQuizService.start(member, request);
     }
 
     @Override

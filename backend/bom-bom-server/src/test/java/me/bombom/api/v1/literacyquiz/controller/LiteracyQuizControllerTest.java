@@ -41,7 +41,17 @@ class LiteracyQuizControllerTest {
     private static final String CROWDED_DATA_SET = "acceptance/literacyquiz/literacy-quiz-crowded.json";
     private static final long MEMBER_ID = 1L;
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final String HIDDEN_DATA_SET = "acceptance/literacyquiz/literacy-quiz-hidden.json";
     private static final AtomicInteger IP_SEQUENCE = new AtomicInteger();
+    private static final AtomicInteger CLOCK_SEQUENCE = new AtomicInteger();
+    private static final Map<String, String> VISITOR_BY_ATTEMPT_CODE = Map.of(
+            "STARTED1", "visitor-started",
+            "CLAIMME1", "visitor-claim",
+            "TOPAAAAA", "visitor-top",
+            "SECONDAA", "visitor-second",
+            "NONAMEAA", "visitor-noname",
+            "RETRYAAA", "visitor-noname"
+    );
     private static final List<List<Integer>> PERFECT_ANSWERS = List.of(
             List.of(1), List.of(1, 3), List.of(3), List.of(2), List.of(4)
     );
@@ -56,6 +66,8 @@ class LiteracyQuizControllerTest {
 
     @Test
     void 요약은_순위_대상_제출_수와_닉네임을_등록한_1등을_반환한다() {
+        useFreshClock();
+
         given(null).get(BASE_PATH + "/summary")
                 .then()
                 .statusCode(200)
@@ -269,11 +281,56 @@ class LiteracyQuizControllerTest {
     }
 
     @Test
-    void 이미_제출한_시도에_다시_제출하면_409를_반환한다() {
-        submit("TOPAAAAA", PERFECT_ANSWERS)
+    void 이미_제출한_시도에_같은_방문자가_다른_답을_보내도_저장된_결과를_돌려준다() {
+        useFreshClock();
+        List<List<Integer>> wrongAnswers = List.of(List.of(2), List.of(2), List.of(1), List.of(1), List.of(1));
+
+        submit("TOPAAAAA", wrongAnswers)
                 .then()
-                .statusCode(409)
-                .body("code", equalTo("L001"));
+                .statusCode(200)
+                .body("correctCount", equalTo(5))
+                .body("elapsedSeconds", equalTo(172))
+                .body("ranked", equalTo(true))
+                .body("expectedRank", equalTo(1))
+                .body("participantCount", equalTo(5))
+                .body("questions.correct", contains(true, true, true, true, true));
+
+        assertSoftly(softly -> softly.assertThat(queryAttempt("TOPAAAAA").get("answers")).isEqualTo("1|1,3|3|2|4"));
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 제출_응답을_못_받고_같은_방문자가_재시도하면_처음과_같은_결과를_돌려준다() {
+        setNow(LocalDateTime.of(2026, 11, 28, 12, 3, 51));
+        List<List<Integer>> firstAnswers = List.of(List.of(), List.of(1, 3), List.of(3), List.of(2), List.of(1));
+        Map<String, Object> first = submit("STARTED1", firstAnswers)
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getMap("$");
+
+        setNow(LocalDateTime.of(2026, 11, 28, 12, 10, 0));
+        Map<String, Object> retried = submit("STARTED1", PERFECT_ANSWERS)
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getMap("$");
+
+        Map<String, Object> row = queryAttempt("STARTED1");
+        assertSoftly(softly -> {
+            softly.assertThat(retried).isEqualTo(first);
+            softly.assertThat(retried.get("correctCount")).isEqualTo(3);
+            softly.assertThat(retried.get("elapsedSeconds")).isEqualTo(231);
+            softly.assertThat(row.get("answers")).isEqualTo("|1,3|3|2|1");
+            softly.assertThat(row.get("elapsed_seconds")).isEqualTo(231);
+        });
+    }
+
+    @Test
+    void 이미_제출한_시도라도_다른_방문자가_보내면_404를_반환한다() {
+        submitAs("TOPAAAAA", "visitor-other", PERFECT_ANSWERS).then().statusCode(404);
     }
 
     @Test
@@ -291,7 +348,75 @@ class LiteracyQuizControllerTest {
         assertSoftly(softly -> softly.assertThat(queryAttempt("STARTED1").get("submitted_at")).isNull());
     }
 
+    @Test
+    void 시도를_시작한_방문자가_아니면_제출할_수_없고_404를_반환한다() {
+        submitAs("STARTED1", "visitor-other", PERFECT_ANSWERS).then().statusCode(404).body("code", equalTo("M003"));
+
+        assertSoftly(softly -> softly.assertThat(queryAttempt("STARTED1").get("submitted_at")).isNull());
+    }
+
+    @Test
+    void 제출에_방문자_식별값이_없으면_400을_반환한다() {
+        given(null).body(Map.of("answers", PERFECT_ANSWERS))
+                .post(BASE_PATH + "/attempts/STARTED1/submission")
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 서버_계산_시간이_30초_미만이면_순위에서_빼고_닉네임도_등록할_수_없다() {
+        setNow(LocalDateTime.of(2026, 11, 28, 12, 0, 29));
+
+        submit("STARTED1", PERFECT_ANSWERS)
+                .then()
+                .statusCode(200)
+                .body("elapsedSeconds", equalTo(29))
+                .body("ranked", equalTo(false))
+                .body("expectedRank", nullValue())
+                .body("participantCount", equalTo(5));
+
+        assertSoftly(softly -> softly.assertThat(queryAttempt("STARTED1").get("ranked")).isEqualTo(false));
+        registerNickname("STARTED1", "번개손").then().statusCode(409);
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 서버_계산_시간이_정확히_30초면_순위_대상으로_남는다() {
+        setNow(LocalDateTime.of(2026, 11, 28, 12, 0, 30));
+
+        submit("STARTED1", PERFECT_ANSWERS)
+                .then()
+                .statusCode(200)
+                .body("ranked", equalTo(true))
+                .body("expectedRank", equalTo(1));
+    }
+
     // 닉네임
+
+    @Test
+    void 시도를_시작한_방문자가_아니면_닉네임을_등록할_수_없고_404를_반환한다() {
+        registerNicknameAs("NONAMEAA", "visitor-other", "책벌레").then().statusCode(404);
+
+        assertSoftly(softly -> softly.assertThat(queryAttempt("NONAMEAA").get("nickname")).isNull());
+    }
+
+    @Test
+    void 보이지_않는_문자나_전각_공백으로_금칙어를_쪼갠_닉네임은_400을_반환한다() {
+        List<String> invalidNicknames = List.of(
+                "시\u3000발",
+                "시\u200B발",
+                "병\u00A0신",
+                "책\uFEFF벌레",
+                "책\u0007벌레",
+                "\u00A0\u00A0\u00A0"
+        );
+        for (String nickname : invalidNicknames) {
+            registerNickname("NONAMEAA", nickname).then().statusCode(400).body("code", equalTo("L003"));
+        }
+
+        assertSoftly(softly -> softly.assertThat(queryAttempt("NONAMEAA").get("nickname")).isNull());
+    }
 
     @Test
     @ResetsAcceptanceData
@@ -335,7 +460,10 @@ class LiteracyQuizControllerTest {
 
     @Test
     void 금칙어나_주소가_들어가거나_길이가_맞지_않는_닉네임은_400을_반환한다() {
-        List<String> invalidNicknames = List.of("시발놈", "개 새끼", "WWW.site", "http링크", "   ", "가", "가".repeat(11));
+        List<String> invalidNicknames = List.of(
+                "시발놈", "개 새끼", "WWW.site", "http링크", "   ", "가", "가".repeat(11),
+                "봄봄지기", "운영자", "관리자님"
+        );
         for (String nickname : invalidNicknames) {
             registerNickname("NONAMEAA", nickname).then().statusCode(400).body("code", equalTo("L003"));
         }
@@ -347,6 +475,8 @@ class LiteracyQuizControllerTest {
 
     @Test
     void 랭킹은_맞힌_개수_걸린_시간_제출_순으로_정렬하고_닉네임_등록한_순위_대상만_보여준다() {
+        useFreshClock();
+
         given(null).get(BASE_PATH + "/ranking")
                 .then()
                 .statusCode(200)
@@ -399,6 +529,8 @@ class LiteracyQuizControllerTest {
     @Test
     @AdditionalAcceptanceDataSet(CROWDED_DATA_SET)
     void 내_순위가_20위_밖이면_top은_20명이고_around에_앞뒤_2명과_나를_담는다() {
+        useFreshClock();
+
         given(null).queryParam("attemptCode", "NONAMEAA").get(BASE_PATH + "/ranking")
                 .then()
                 .statusCode(200)
@@ -411,6 +543,72 @@ class LiteracyQuizControllerTest {
                 .body("around.rank", contains(24, 25, 26, 27))
                 .body("around.nickname", contains("민지", "빠른제출", null, "늦은제출"))
                 .body("around.me", contains(false, false, true, false));
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet(HIDDEN_DATA_SET)
+    void 숨긴_기록은_참여자_수와_1등과_랭킹과_다른_사람_순위에서_빠진다() {
+        useFreshClock();
+
+        given(null).get(BASE_PATH + "/summary")
+                .then()
+                .statusCode(200)
+                .body("participantCount", equalTo(5))
+                .body("topRanker.nickname", equalTo("출근길독서왕"));
+        given(null).queryParam("attemptCode", "NONAMEAA").get(BASE_PATH + "/ranking")
+                .then()
+                .statusCode(200)
+                .body("participantCount", equalTo(5))
+                .body("me.rank", equalTo(4))
+                .body("top.nickname", contains("출근길독서왕", "민지", "빠른제출", null, "늦은제출"));
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet(HIDDEN_DATA_SET)
+    void 숨긴_기록의_주인은_자기_화면에서만_자기_순위를_본다() {
+        given(null).queryParam("attemptCode", "HIDDEN23").get(BASE_PATH + "/ranking")
+                .then()
+                .statusCode(200)
+                .body("me.rank", equalTo(1))
+                .body("top.nickname", contains("숨김기록", "출근길독서왕", "민지", "빠른제출", "늦은제출"))
+                .body("top.me", contains(true, false, false, false, false));
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void IPv6는_앞_64비트가_같으면_같은_IP로_세어_시작_횟수를_제한한다() {
+        useFreshClock();
+
+        for (int count = 1; count <= 30; count++) {
+            givenFrom("2001:db8:abcd:12::" + Integer.toHexString(count))
+                    .body(startBody("visitor-ipv6-" + count))
+                    .post(BASE_PATH + "/attempts")
+                    .then()
+                    .statusCode(201);
+        }
+        givenFrom("2001:0DB8:abcd:0012:ffff:1:2:3").body(startBody("visitor-ipv6-31")).post(BASE_PATH + "/attempts")
+                .then()
+                .statusCode(429);
+        givenFrom("2001:db8:abcd:13::1").body(startBody("visitor-ipv6-other")).post(BASE_PATH + "/attempts")
+                .then()
+                .statusCode(201);
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void X_Forwarded_For가_IP_형식이_아니면_접속한_주소로_센다() {
+        useFreshClock();
+
+        for (int count = 1; count <= 30; count++) {
+            givenFrom("host" + count + ".example.com")
+                    .body(startBody("visitor-bad-forwarded-" + count))
+                    .post(BASE_PATH + "/attempts")
+                    .then()
+                    .statusCode(201);
+        }
+        givenFrom("<script>").body(startBody("visitor-bad-forwarded-31")).post(BASE_PATH + "/attempts")
+                .then()
+                .statusCode(429);
     }
 
     // 도전장
@@ -560,13 +758,25 @@ class LiteracyQuizControllerTest {
     }
 
     private Response submit(String attemptCode, List<List<Integer>> answers) {
-        return given(null).body(Map.of("answers", answers))
+        return submitAs(attemptCode, ownerOf(attemptCode), answers);
+    }
+
+    private Response submitAs(String attemptCode, String visitorId, List<List<Integer>> answers) {
+        return given(null).body(Map.of("visitorId", visitorId, "answers", answers))
                 .post(BASE_PATH + "/attempts/" + attemptCode + "/submission");
     }
 
     private Response registerNickname(String attemptCode, String nickname) {
-        return given(null).body(Map.of("nickname", nickname))
+        return registerNicknameAs(attemptCode, ownerOf(attemptCode), nickname);
+    }
+
+    private Response registerNicknameAs(String attemptCode, String visitorId, String nickname) {
+        return given(null).body(Map.of("visitorId", visitorId, "nickname", nickname))
                 .put(BASE_PATH + "/attempts/" + attemptCode + "/nickname");
+    }
+
+    private static String ownerOf(String attemptCode) {
+        return VISITOR_BY_ATTEMPT_CODE.getOrDefault(attemptCode, "visitor-unknown");
     }
 
     private String getChallengePage(String attemptCode) {
@@ -582,6 +792,13 @@ class LiteracyQuizControllerTest {
 
     private void setNow(LocalDateTime now) {
         mutableClock.setInstant(now.atZone(SEOUL).toInstant());
+    }
+
+    /**
+     * 요약·참여자 수의 15초 캐시와 시작 횟수 창이 다른 테스트와 겹치지 않도록 테스트마다 다른 시각을 쓴다.
+     */
+    private void useFreshClock() {
+        setNow(LocalDateTime.of(2031, 1, 1, 0, 0).plusHours(CLOCK_SEQUENCE.incrementAndGet()));
     }
 
     private Map<String, Object> queryAttempt(String attemptCode) {

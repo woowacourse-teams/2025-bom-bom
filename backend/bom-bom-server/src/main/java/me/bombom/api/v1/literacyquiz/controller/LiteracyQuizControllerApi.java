@@ -50,24 +50,29 @@ public interface LiteracyQuizControllerApi {
 
     @Operation(
             summary = "답안 제출",
-            description = "채점 결과와 정답·해설을 반환합니다. 걸린 시간은 서버가 시작 시각부터 계산합니다(최대 3600초)."
+            description = "채점 결과와 정답·해설을 반환합니다. 걸린 시간은 서버가 시작 시각부터 계산합니다(최대 3600초). "
+                    + "너무 빨리(기본 30초 미만) 제출하면 순위에서 빠집니다(ranked=false). visitorId가 시작할 때와 다르면 404입니다. "
+                    + "이미 제출한 시도에 같은 visitorId로 다시 보내면 새 답안은 무시하고 저장된 결과를 200으로 돌려줍니다."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "제출 성공"),
+            @ApiResponse(responseCode = "200", description = "제출 성공 또는 이미 제출한 결과"),
             @ApiResponse(responseCode = "400", description = "답안 형식 오류", content = @Content),
-            @ApiResponse(responseCode = "404", description = "없는 시도 코드", content = @Content),
-            @ApiResponse(responseCode = "409", description = "이미 제출한 시도", content = @Content)
+            @ApiResponse(responseCode = "404", description = "없는 시도 코드 또는 다른 방문자의 시도", content = @Content)
     })
     LiteracyQuizSubmissionResponse submit(
             @PathVariable String attemptCode,
             @Valid @RequestBody SubmitLiteracyQuizAttemptRequest request
     );
 
-    @Operation(summary = "랭킹 닉네임 등록·변경", description = "제출을 마친 순위 대상 시도만 등록할 수 있습니다. 다시 부르면 이름을 바꿉니다.")
+    @Operation(
+            summary = "랭킹 닉네임 등록·변경",
+            description = "제출을 마친 순위 대상 시도만 등록할 수 있습니다. 다시 부르면 이름을 바꿉니다. "
+                    + "visitorId가 시작할 때와 다르면 404입니다."
+    )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "등록 성공"),
-            @ApiResponse(responseCode = "400", description = "길이·금칙어 위반", content = @Content),
-            @ApiResponse(responseCode = "404", description = "없는 시도 코드", content = @Content),
+            @ApiResponse(responseCode = "400", description = "길이·금칙어·보이지 않는 문자 위반", content = @Content),
+            @ApiResponse(responseCode = "404", description = "없는 시도 코드 또는 다른 방문자의 시도", content = @Content),
             @ApiResponse(responseCode = "409", description = "미제출 또는 순위 제외 시도", content = @Content)
     })
     LiteracyQuizNicknameResponse registerNickname(

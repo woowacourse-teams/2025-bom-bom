@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.literacyquiz.config.LiteracyQuizProperties;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizAnswers;
@@ -32,6 +33,7 @@ import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
 import me.bombom.api.v1.member.domain.Member;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -45,28 +47,32 @@ public class LiteracyQuizService {
     private static final int CODE_GENERATION_ATTEMPTS = 5;
 
     private final LiteracyQuizAttemptRepository literacyQuizAttemptRepository;
-    private final LiteracyQuizStartRateLimiter literacyQuizStartRateLimiter;
+    private final LiteracyQuizStatisticsCache literacyQuizStatisticsCache;
+    private final LiteracyQuizProperties properties;
     private final Clock clock;
 
+    /**
+     * 15초 캐시를 먼저 보고, 없을 때만 DB를 읽는다. 캐시를 볼 때 커넥션을 빌리지 않도록 트랜잭션을 열지 않는다.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public LiteracyQuizSummaryResponse getSummary() {
-        LiteracyQuizRecordResponse topRanker = literacyQuizAttemptRepository
-                .findRegisteredInRankOrder(PageRequest.of(0, 1))
-                .stream()
-                .findFirst()
-                .map(LiteracyQuizRecordResponse::from)
-                .orElse(null);
-        return new LiteracyQuizSummaryResponse(countParticipants(), topRanker);
+        return literacyQuizStatisticsCache.getSummary(() -> {
+            LiteracyQuizRecordResponse topRanker = literacyQuizAttemptRepository
+                    .findRegisteredInRankOrder(PageRequest.of(0, 1))
+                    .stream()
+                    .findFirst()
+                    .map(LiteracyQuizRecordResponse::from)
+                    .orElse(null);
+            return new LiteracyQuizSummaryResponse(countParticipants(), topRanker);
+        });
     }
 
     /**
      * 그 방문자의 첫 시도만 순위 대상이다. 로그인했으면 회원 기준으로도 첫 시도인지 본다.
+     * IP당 시작 횟수 제한은 컨트롤러가 트랜잭션 밖에서 먼저 검사한다.
      */
     @Transactional
-    public StartLiteracyQuizAttemptResponse start(Member member, StartLiteracyQuizAttemptRequest request, String clientIp) {
-        if (!literacyQuizStartRateLimiter.tryAcquire(clientIp)) {
-            throw new CIllegalArgumentException(ErrorDetail.LITERACY_QUIZ_START_RATE_LIMIT_EXCEEDED)
-                    .addContext("clientIp", clientIp);
-        }
+    public StartLiteracyQuizAttemptResponse start(Member member, StartLiteracyQuizAttemptRequest request) {
         String visitorId = request.visitorId().strip();
         Long memberId = member == null ? null : member.getId();
         boolean ranked = !literacyQuizAttemptRepository.existsByVisitorId(visitorId)
@@ -85,14 +91,23 @@ public class LiteracyQuizService {
         return StartLiteracyQuizAttemptResponse.from(literacyQuizAttemptRepository.save(attempt));
     }
 
+    /**
+     * 이미 제출한 시도에 같은 방문자가 다시 보내면(응답을 받기 전에 연결이 끊겨 재시도한 경우) 새 답안은 무시하고
+     * 저장된 결과를 다시 돌려준다. 예상 순위와 참여자 수는 지금 기준으로 다시 계산한다.
+     */
     @Transactional
     public LiteracyQuizSubmissionResponse submit(String attemptCode, SubmitLiteracyQuizAttemptRequest request) {
-        LiteracyQuizAttempt attempt = literacyQuizAttemptRepository.findByAttemptCodeForUpdate(attemptCode)
-                .orElseThrow(() -> notFound(attemptCode));
+        LiteracyQuizAttempt attempt = findOwnedAttemptForUpdate(attemptCode, request.visitorId());
+        if (attempt.isSubmitted()) {
+            return toSubmissionResponse(attempt, LiteracyQuizAnswers.fromStoredValue(attempt.getAnswers()));
+        }
         LiteracyQuizAnswers answers = new LiteracyQuizAnswers(request.answers());
-        attempt.submit(answers, LocalDateTime.now(clock));
+        attempt.submit(answers, LocalDateTime.now(clock), properties.minRankedSeconds());
         literacyQuizAttemptRepository.flush();
+        return toSubmissionResponse(attempt, answers);
+    }
 
+    private LiteracyQuizSubmissionResponse toSubmissionResponse(LiteracyQuizAttempt attempt, LiteracyQuizAnswers answers) {
         Integer expectedRank = attempt.isRanked() ? rankOf(attempt) : null;
         return new LiteracyQuizSubmissionResponse(
                 attempt.getCorrectCount(),
@@ -106,8 +121,7 @@ public class LiteracyQuizService {
 
     @Transactional
     public LiteracyQuizNicknameResponse registerNickname(String attemptCode, RegisterLiteracyQuizNicknameRequest request) {
-        LiteracyQuizAttempt attempt = literacyQuizAttemptRepository.findByAttemptCodeForUpdate(attemptCode)
-                .orElseThrow(() -> notFound(attemptCode));
+        LiteracyQuizAttempt attempt = findOwnedAttemptForUpdate(attemptCode, request.visitorId());
         attempt.registerNickname(LiteracyQuizNickname.normalize(request.nickname()), LocalDateTime.now(clock));
         return new LiteracyQuizNicknameResponse(rankOf(attempt));
     }
@@ -163,7 +177,18 @@ public class LiteracyQuizService {
     }
 
     private long countParticipants() {
-        return literacyQuizAttemptRepository.countByRankedTrueAndSubmittedAtIsNotNull();
+        return literacyQuizStatisticsCache.getParticipantCount(
+                literacyQuizAttemptRepository::countByRankedTrueAndHiddenFalseAndSubmittedAtIsNotNull
+        );
+    }
+
+    /**
+     * 시도를 만든 방문자만 제출·닉네임 등록을 할 수 있다. 남의 코드면 코드가 있는지조차 알리지 않도록 404로 답한다.
+     */
+    private LiteracyQuizAttempt findOwnedAttemptForUpdate(String attemptCode, String visitorId) {
+        return literacyQuizAttemptRepository.findByAttemptCodeForUpdate(attemptCode)
+                .filter(attempt -> attempt.isOwnedBy(visitorId.strip()))
+                .orElseThrow(() -> notFound(attemptCode));
     }
 
     private Optional<LiteracyQuizAttempt> findRankedSubmission(String attemptCode) {
@@ -184,7 +209,7 @@ public class LiteracyQuizService {
     }
 
     /**
-     * 내 기록이 닉네임 없이 20위 안이면 등록했을 때의 자리에 끼워 넣고, 뒤 순위를 한 칸씩 민다.
+     * 내 기록이 목록에 없는데(닉네임 미등록 또는 숨김) 20위 안이면 그 자리에 끼워 넣고, 뒤 순위를 한 칸씩 민다.
      */
     private List<LiteracyQuizRankerResponse> toTop(
             List<LiteracyQuizAttempt> registered,
@@ -192,7 +217,7 @@ public class LiteracyQuizService {
             int myRank
     ) {
         List<LiteracyQuizAttempt> ordered = new ArrayList<>(registered);
-        if (myAttempt != null && !myAttempt.hasNickname() && myRank <= TOP_SIZE) {
+        if (myAttempt != null && !myAttempt.isListed() && myRank <= TOP_SIZE) {
             ordered.add(myRank - 1, myAttempt);
         }
         List<LiteracyQuizAttempt> top = ordered.subList(0, Math.min(TOP_SIZE, ordered.size()));
@@ -229,7 +254,11 @@ public class LiteracyQuizService {
         return around;
     }
 
-    private LiteracyQuizRankerResponse toRanker(LiteracyQuizAttempt attempt, int rank, LiteracyQuizAttempt myAttempt) {
+    private LiteracyQuizRankerResponse toRanker(
+            LiteracyQuizAttempt attempt,
+            int rank,
+            LiteracyQuizAttempt myAttempt
+    ) {
         return new LiteracyQuizRankerResponse(
                 rank,
                 attempt.getNickname(),

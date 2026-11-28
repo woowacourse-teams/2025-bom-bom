@@ -1,7 +1,9 @@
 package me.bombom.api.v1.literacyquiz.domain;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
@@ -20,6 +22,18 @@ public record LiteracyQuizAnswers(List<List<Integer>> selections) {
         selections = selections.stream()
                 .map(selection -> selection.stream().sorted().toList())
                 .toList();
+    }
+
+    /**
+     * toStoredValue로 저장한 문자열을 다시 읽는다. 예: 1|1,3|3||4
+     */
+    public static LiteracyQuizAnswers fromStoredValue(String storedValue) {
+        List<List<Integer>> selections = Arrays.stream(storedValue.split(Pattern.quote(QUESTION_DELIMITER), -1))
+                .map(selection -> selection.isEmpty()
+                        ? List.<Integer>of()
+                        : Arrays.stream(selection.split(CHOICE_DELIMITER)).map(Integer::valueOf).toList())
+                .toList();
+        return new LiteracyQuizAnswers(selections);
     }
 
     public int countCorrect() {

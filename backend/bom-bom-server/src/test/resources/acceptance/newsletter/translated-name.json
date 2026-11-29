@@ -1,0 +1,10 @@
+{
+  "newsletter_translation": [
+    {
+      "newsletter_id": 1,
+      "language": "en",
+      "name": "News Pick",
+      "description": null
+    }
+  ]
+}

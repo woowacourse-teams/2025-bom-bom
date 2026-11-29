@@ -2,6 +2,7 @@ package me.bombom.api.v1.newsletter.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+import static org.hamcrest.Matchers.equalTo;
 
 import io.restassured.http.ContentType;
 import io.restassured.RestAssured;
@@ -14,6 +15,8 @@ import me.bombom.support.acceptance.AcceptanceTest;
 import me.bombom.support.acceptance.AcceptanceTestHeaders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @AcceptanceTest("acceptance/newsletter/get-newsletters.json")
@@ -28,6 +31,44 @@ class NewsletterControllerTest {
     @BeforeEach
     void setUp() {
         clock.setDate(TODAY);
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 영어_목록에서_이름만_번역된_뉴스레터는_한국어_설명을_반환한다() {
+        var result = requestNewsletters(Map.of("language", "en"), false);
+
+        assertThat(newsletters(result))
+                .filteredOn(newsletter -> Integer.valueOf(1).equals(newsletter.get("newsletterId")))
+                .singleElement()
+                .satisfies(newsletter -> {
+                    assertThat(newsletter.get("name")).isEqualTo("News Pick");
+                    assertThat(newsletter.get("description")).isEqualTo("설명");
+                });
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 영어_상세에서_이름만_번역된_뉴스레터는_한국어_설명을_반환한다() {
+        RestAssured.given()
+                .queryParam("language", "en")
+                .when()
+                .get("/api/v1/newsletters/{id}", 1)
+                .then()
+                .statusCode(200)
+                .body("name", equalTo("News Pick"))
+                .body("description", equalTo("설명"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/newsletters", "/api/v1/newsletters/1"})
+    void 지원하지_않는_언어로_조회하면_400을_반환한다(String path) {
+        RestAssured.given()
+                .queryParam("language", "ja")
+                .when()
+                .get(path)
+                .then()
+                .statusCode(400);
     }
 
     @Test

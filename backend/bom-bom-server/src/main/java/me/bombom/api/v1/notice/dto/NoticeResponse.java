@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import me.bombom.api.v1.notice.domain.Notice;
 import me.bombom.api.v1.notice.domain.NoticeTranslation;
+import org.springframework.util.StringUtils;
 
 public record NoticeResponse(
 
@@ -31,8 +32,8 @@ public record NoticeResponse(
         return new NoticeResponse(
                 notice.getId(),
                 notice.getNoticeCategory().getValue(),
-                translation == null || translation.getTitle() == null ? notice.getTitle() : translation.getTitle(),
-                translation == null || translation.getContent() == null ? notice.getContent() : translation.getContent(),
+                translation == null || !StringUtils.hasLength(translation.getTitle()) ? notice.getTitle() : translation.getTitle(),
+                translation == null || !StringUtils.hasLength(translation.getContent()) ? notice.getContent() : translation.getContent(),
                 notice.getCreatedAt()
         );
     }

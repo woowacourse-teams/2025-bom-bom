@@ -1,6 +1,8 @@
 package me.bombom.api.v1.subscribe.client;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -18,7 +20,13 @@ public class WebRiskClient {
             @Value("${google.web-risk.connect-timeout:3s}") Duration connectTimeout,
             @Value("${google.web-risk.read-timeout:5s}") Duration readTimeout) {
         this.apiKey = apiKey;
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
+            @Override
+            protected void prepareConnection(HttpURLConnection connection, String method) throws IOException {
+                super.prepareConnection(connection, method);
+                connection.setInstanceFollowRedirects(false);
+            }
+        };
         factory.setConnectTimeout(connectTimeout);
         factory.setReadTimeout(readTimeout);
         this.restClient = builder.clone()

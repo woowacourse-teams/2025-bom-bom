@@ -29,7 +29,8 @@ public class PlaywrightClient {
     public PlaywrightResponse executeUnsubscribe(String url, UnsubscribePatterns patterns) {
         try {
             if (webRiskClient.isThreat(url)) {
-                return new PlaywrightResponse(403, false, "피싱 또는 악성 URL로 탐지되었습니다.", null);
+                return new PlaywrightResponse(403, false,
+                        "Google Web Risk가 해지 URL에서 위협을 탐지해 자동 구독 취소를 차단했습니다. 아래 해지 링크를 열지 마세요.", null);
             }
         } catch (WebRiskUnavailableException e) {
             return new PlaywrightResponse(503, false, "URL 위협 검사를 완료하지 못했습니다.", null);

@@ -56,7 +56,9 @@ class WebRiskUnsubscribeFlowTest {
         server.expect(anything()).andRespond(withSuccess(
                 "{\"threat\":{\"threatTypes\":[\"" + threat + "\"]}}", MediaType.APPLICATION_JSON));
         assertThatThrownBy(() -> agent.unsubscribe("https://newsletter.example/unsubscribe", 1L))
-                .isInstanceOf(AutoUnsubscribeFailedException.class);
+                .isInstanceOf(AutoUnsubscribeFailedException.class)
+                .hasMessageContaining("자동 구독 취소를 차단했습니다")
+                .hasMessageContaining("아래 해지 링크를 열지 마세요");
         verifyNoInteractions(lambda);
         server.verify();
     }

@@ -1,5 +1,6 @@
 package me.bombom.api.v1.notice.controller;
 
+import static org.hamcrest.Matchers.equalTo;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.restassured.RestAssured;
@@ -27,6 +28,55 @@ class NoticeControllerTest {
             softly.assertThat(result.get("size")).isEqualTo(20);
             softly.assertThat(sort(result).get("sorted")).isEqualTo(true);
         });
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/notice/notice-translation.json")
+    void 영어_공지_번역이_있으면_번역된_제목과_내용을_조회한다() {
+        Map<String, Object> result = RestAssured.given()
+                .accept(ContentType.JSON)
+                .queryParam("language", "en")
+                .when()
+                .get("/api/v1/notices")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getMap("$");
+
+        assertSoftly(softly -> {
+            softly.assertThat(content(result).get(0).get("title")).isEqualTo("English title");
+            softly.assertThat(content(result).get(0).get("content")).isEqualTo("English content");
+        });
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/notice/partial-translation.json")
+    void 공지_목록_영어_번역이_비어_있는_필드만_원본으로_대체한다() {
+        RestAssured.given()
+                .queryParam("language", "en")
+                .when()
+                .get("/api/v1/notices")
+                .then()
+                .statusCode(200)
+                .body("content[0].title", equalTo("English title"))
+                .body("content[0].content", equalTo("content"))
+                .body("content[1].title", equalTo("공지2"))
+                .body("content[1].content", equalTo("English content"))
+                .body("content[2].title", equalTo("공지1"));
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/notice/partial-translation.json")
+    void 대표_공지_영어_번역이_비어_있는_필드만_원본으로_대체한다() {
+        RestAssured.given()
+                .queryParam("language", "en")
+                .when()
+                .get("/api/v1/notices/representative")
+                .then()
+                .statusCode(200)
+                .body("title", equalTo("English title"))
+                .body("content", equalTo("content"));
     }
 
     @Test

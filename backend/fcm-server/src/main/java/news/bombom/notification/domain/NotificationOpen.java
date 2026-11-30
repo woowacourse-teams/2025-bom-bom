@@ -25,7 +25,9 @@ import lombok.NonNull;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "notification_open", indexes = {
         @Index(name = "idx_notification_open_opened_at", columnList = "opened_at"),
-        @Index(name = "idx_notification_open_category_opened_at", columnList = "category, opened_at")
+        @Index(name = "idx_notification_open_category_opened_at", columnList = "category, opened_at"),
+        @Index(name = "idx_notification_open_category_notification_id", columnList = "category, notification_id"),
+        @Index(name = "idx_notification_open_schedule_id", columnList = "schedule_id")
 })
 public class NotificationOpen {
 

@@ -3,8 +3,6 @@ package news.bombom.notification.repository;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -15,8 +13,6 @@ import news.bombom.notification.domain.NotificationCategory;
 import news.bombom.notification.domain.NotificationStatus;
 import news.bombom.notification.domain.SendResult.SendStatus;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 어드민 알림 지표 집계 쿼리. 기간은 [start, end) 범위다.
@@ -24,8 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @RequiredArgsConstructor
 public class NotificationStatsQueryRepository {
-
-    private static final int IN_CLAUSE_CHUNK_SIZE = 1000;
 
     /**
      * (scheduleId, memberId) 조합을 COUNT(DISTINCT)로 세기 위한 문자열 키. memberId가 없는 열림은 0으로 묶는다.
@@ -42,6 +36,12 @@ public class NotificationStatsQueryRepository {
             NotificationCategory.CHALLENGE_TODO_REMINDER, "ChallengeTodoReminderNotification",
             NotificationCategory.INQUIRY_MESSAGE_ARRIVAL, "InquiryMessageArrivalNotification"
     );
+
+    /**
+     * 열림을 알림 row와 이을 때 열림을 기록한 회원이 알림을 받은 회원과 같은지 확인한다.
+     * 다른 회원 id로 기록된 열림(알림 id 순회 등)이 지표에 들어가지 않게 한다.
+     */
+    private static final String OPEN_MEMBER_MATCHES_NOTIFICATION = "o.memberId = n.memberId";
 
     private final EntityManager entityManager;
 
@@ -159,24 +159,24 @@ public class NotificationStatsQueryRepository {
     }
 
     /**
-     * 회원별 발송 알림의 첫 열림 시각. key = 알림 row id. 실제 알림 row가 없는 열림은 제외한다.
+     * 기간에 열린 회원별 발송 알림마다 알림 row 생성 시각과 첫 열림 시각을 구한다. 알림 하나당 한 건이다.
+     * 실제 알림 row가 없거나 알림 수신 회원이 아닌 회원으로 기록된 열림은 제외한다.
      */
-    public Map<Long, LocalDateTime> findFirstOpenedAtByNotificationId(NotificationCategory category,
-                                                                      LocalDateTime start, LocalDateTime end) {
-        List<Object[]> rows = entityManager.createQuery(
-                        "SELECT o.notificationId, MIN(o.openedAt)"
+    public List<FirstOpen> findFirstOpens(NotificationCategory category, LocalDateTime start, LocalDateTime end) {
+        return entityManager.createQuery(
+                        "SELECT n.createdAt, MIN(o.openedAt)"
                                 + " FROM NotificationOpen o, " + entityName(category) + " n"
-                                + " WHERE o.notificationId = n.id AND o.category = :category"
+                                + " WHERE o.notificationId = n.id AND " + OPEN_MEMBER_MATCHES_NOTIFICATION
+                                + " AND o.category = :category"
                                 + " AND o.openedAt >= :start AND o.openedAt < :end"
-                                + " GROUP BY o.notificationId", Object[].class)
+                                + " GROUP BY n.id, n.createdAt", Object[].class)
                 .setParameter("category", category)
                 .setParameter("start", start)
                 .setParameter("end", end)
-                .getResultList();
-
-        Map<Long, LocalDateTime> firstOpenedAt = new HashMap<>();
-        rows.forEach(row -> firstOpenedAt.put((Long) row[0], (LocalDateTime) row[1]));
-        return firstOpenedAt;
+                .getResultList()
+                .stream()
+                .map(row -> new FirstOpen((LocalDateTime) row[0], (LocalDateTime) row[1]))
+                .toList();
     }
 
     /**
@@ -213,14 +213,44 @@ public class NotificationStatsQueryRepository {
     }
 
     /**
+     * 발송일별로, 그날 SENT가 됐지만 모든 기기가 알림을 꺼 둬 실제로는 보내지 않은 알림 수.
+     * 기기별 발송 로그에 SUCCESS 없이 SKIPPED가 있는 SENT 알림이다. SENT는 성공한 기기가 있거나 모든 기기를
+     * 건너뛴 경우에만 되므로, 이전 시도의 FAILED가 섞여 있어도 마지막 시도는 전 기기 스킵이다.
+     * 기기별 발송 로그가 없는 알림(로그 도입 전 발송, 로그 저장 실패)은 보낸 것으로 본다.
+     */
+    public Map<LocalDate, Long> countSentToNoDeviceBySendDate(NotificationCategory category,
+                                                             LocalDateTime start, LocalDateTime end) {
+        List<Object[]> rows = entityManager.createQuery(
+                        "SELECT CAST(n.createdAt AS LocalDate), COUNT(n) FROM " + entityName(category) + " n"
+                                + " WHERE n.status = :status AND n.createdAt >= :start AND n.createdAt < :end"
+                                + " AND n.id IN ("
+                                + "   SELECT l.notificationId FROM NotificationDeviceSendLog l"
+                                + "   WHERE l.category = :category AND l.sentAt >= :start"
+                                + "   GROUP BY l.notificationId"
+                                + "   HAVING SUM(CASE WHEN l.status = :success THEN 1 ELSE 0 END) = 0"
+                                + "   AND SUM(CASE WHEN l.status = :skipped THEN 1 ELSE 0 END) > 0)"
+                                + " GROUP BY CAST(n.createdAt AS LocalDate)", Object[].class)
+                .setParameter("status", NotificationStatus.SENT)
+                .setParameter("category", category)
+                .setParameter("success", SendStatus.SUCCESS)
+                .setParameter("skipped", SendStatus.SKIPPED)
+                .setParameter("start", start)
+                .setParameter("end", end)
+                .getResultList();
+        return toDateCounts(rows);
+    }
+
+    /**
      * 발송일별로, 그날 보낸 SENT 알림 중 한 번이라도 열린 알림 수. 열림 시각은 기간에 제한하지 않는다.
+     * 알림 수신 회원이 아닌 회원으로 기록된 열림은 세지 않는다.
      */
     public Map<LocalDate, Long> countOpenedNotificationsBySendDate(NotificationCategory category,
                                                                    LocalDateTime start, LocalDateTime end) {
         List<Object[]> rows = entityManager.createQuery(
                         "SELECT CAST(n.createdAt AS LocalDate), COUNT(DISTINCT n.id)"
                                 + " FROM " + entityName(category) + " n, NotificationOpen o"
-                                + " WHERE o.notificationId = n.id AND o.category = :category"
+                                + " WHERE o.notificationId = n.id AND " + OPEN_MEMBER_MATCHES_NOTIFICATION
+                                + " AND o.category = :category"
                                 + " AND n.status = :status AND n.createdAt >= :start AND n.createdAt < :end"
                                 + " GROUP BY CAST(n.createdAt AS LocalDate)", Object[].class)
                 .setParameter("category", category)
@@ -270,45 +300,6 @@ public class NotificationStatsQueryRepository {
         return sums;
     }
 
-    public Map<Long, LocalDateTime> findCreatedAtByIds(NotificationCategory category, Collection<Long> ids) {
-        Map<Long, LocalDateTime> createdAtById = new HashMap<>();
-        List<Long> idList = new ArrayList<>(ids);
-        for (int from = 0; from < idList.size(); from += IN_CLAUSE_CHUNK_SIZE) {
-            List<Long> chunk = idList.subList(from, Math.min(from + IN_CLAUSE_CHUNK_SIZE, idList.size()));
-            entityManager.createQuery(
-                            "SELECT n.id, n.createdAt FROM " + entityName(category) + " n WHERE n.id IN (:ids)",
-                            Object[].class)
-                    .setParameter("ids", chunk)
-                    .getResultList()
-                    .forEach(row -> createdAtById.put((Long) row[0], (LocalDateTime) row[1]));
-        }
-        return createdAtById;
-    }
-
-    /**
-     * 토큰을 가진 회원 중 해당 카테고리 수신에 동의한 회원 수. 설정 row가 없으면 카테고리 기본값을 따른다.
-     */
-    public long countConsentingMembers(NotificationCategory category) {
-        return entityManager.createQuery(
-                        "SELECT COUNT(DISTINCT t.memberId) FROM MemberFcmToken t"
-                                + " WHERE EXISTS (SELECT 1 FROM MemberNotificationSetting s"
-                                + "   WHERE s.memberId = t.memberId AND s.category = :category AND s.isEnabled = true)"
-                                + " OR (:defaultSetting = true AND NOT EXISTS (SELECT 1 FROM MemberNotificationSetting s2"
-                                + "   WHERE s2.memberId = t.memberId AND s2.category = :category))", Long.class)
-                .setParameter("category", category)
-                .setParameter("defaultSetting", category.getDefaultSetting())
-                .getSingleResult();
-    }
-
-    /**
-     * 발송 트랜잭션 안에서 쿼리가 실패하면 트랜잭션이 롤백 대상으로 표시돼 발송 완료 기록까지 롤백된다.
-     * 발송 중 지표용으로 셀 때는 별도 트랜잭션에서 센다.
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
-    public long countConsentingMembersInNewTransaction(NotificationCategory category) {
-        return countConsentingMembers(category);
-    }
-
     public long countMembersWithToken() {
         return entityManager.createQuery("SELECT COUNT(DISTINCT t.memberId) FROM MemberFcmToken t", Long.class)
                 .getSingleResult();
@@ -354,5 +345,11 @@ public class NotificationStatsQueryRepository {
             throw new IllegalArgumentException("회원별 발송 카테고리가 아닙니다: " + category);
         }
         return entityName;
+    }
+
+    /**
+     * 회원별 발송 알림 하나의 알림 row 생성 시각과 첫 열림 시각
+     */
+    public record FirstOpen(LocalDateTime createdAt, LocalDateTime firstOpenedAt) {
     }
 }

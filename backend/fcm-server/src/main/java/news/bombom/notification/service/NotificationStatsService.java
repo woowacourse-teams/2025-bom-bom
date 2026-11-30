@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,12 +23,15 @@ import news.bombom.notification.dto.response.stats.CategoryStatsResponse;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse.DeliveryMode;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse.DeviceSendsResponse;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse.FailureReasonResponse;
+import news.bombom.notification.dto.response.stats.CategoryStatsResponse.FailureReasonUnit;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse.OpensResponse;
 import news.bombom.notification.dto.response.stats.DailyStatsResponse;
 import news.bombom.notification.dto.response.stats.NotificationStatsResponse;
 import news.bombom.notification.dto.response.stats.PlatformOpenCountResponse;
 import news.bombom.notification.dto.response.stats.ReachResponse;
+import news.bombom.notification.repository.MemberNotificationSettingRepository;
 import news.bombom.notification.repository.NotificationStatsQueryRepository;
+import news.bombom.notification.repository.NotificationStatsQueryRepository.FirstOpen;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,8 +50,12 @@ public class NotificationStatsService {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final long MAX_PERIOD_DAYS = 90;
     private static final String UNKNOWN_ERROR_CODE = "UNKNOWN";
+    private static final Comparator<FailureReasonResponse> FAILURE_REASON_ORDER =
+            Comparator.comparing(FailureReasonResponse::unit)
+                    .thenComparing(Comparator.comparingLong(FailureReasonResponse::count).reversed());
 
     private final NotificationStatsQueryRepository statsQueryRepository;
+    private final MemberNotificationSettingRepository settingRepository;
 
     public NotificationStatsResponse getStats(LocalDate from, LocalDate to) {
         validatePeriod(from, to);
@@ -84,8 +92,8 @@ public class NotificationStatsService {
     private CategoryStatsResponse getMemberCategoryStats(NotificationCategory category, CohortCounts cohort,
                                                          LocalDateTime start, LocalDateTime end) {
         Map<NotificationStatus, Long> statusCounts = getStatusCounts(category, start, end);
-        Map<Long, LocalDateTime> firstOpenedAt = statsQueryRepository.findFirstOpenedAtByNotificationId(category, start, end);
-        long uniqueLinked = firstOpenedAt.size();
+        List<FirstOpen> firstOpens = statsQueryRepository.findFirstOpens(category, start, end);
+        long uniqueLinked = firstOpens.size();
         long openedOfSent = cohort.openedTotal();
         Map<SendStatus, Long> deviceSends = statsQueryRepository.countDeviceSendsByStatus(category, start, end);
 
@@ -102,10 +110,11 @@ public class NotificationStatsService {
                         uniqueLinked,
                         statsQueryRepository.countUnlinkedOpens(category, start, end)),
                 openedOfSent,
-                divide(openedOfSent, statusCounts.get(NotificationStatus.SENT)),
-                getMedianSecondsToOpen(category, firstOpenedAt),
-                statsQueryRepository.countConsentingMembers(category),
-                null
+                divide(openedOfSent, cohort.sentTotal()),
+                getMedianSecondsToOpen(firstOpens),
+                settingRepository.countConsentingMembers(category),
+                null,
+                cohort.sentToNoDeviceTotal()
         );
     }
 
@@ -128,8 +137,9 @@ public class NotificationStatsService {
                 openedOfSent,
                 divide(openedOfSent, estimatedRecipients),
                 null,
-                statsQueryRepository.countConsentingMembers(category),
-                estimatedRecipients
+                settingRepository.countConsentingMembers(category),
+                estimatedRecipients,
+                null
         );
     }
 
@@ -148,7 +158,8 @@ public class NotificationStatsService {
     }
 
     /**
-     * 회원 단위 사유(토큰 없음)와 기기 단위 FCM 에러 코드를 함께 센다.
+     * 알림 건수로 세는 사유(토큰 없음)와 기기별 발송 시도 수로 세는 FCM 에러 코드를 단위를 붙여 함께 내려준다.
+     * 단위가 다른 숫자끼리 섞여 정렬되지 않도록 단위별로 묶은 뒤 많은 순으로 정렬한다.
      */
     private List<FailureReasonResponse> getFailureReasons(NotificationCategory category,
                                                           LocalDateTime start, LocalDateTime end) {
@@ -161,33 +172,32 @@ public class NotificationStatsService {
                     NotificationProcessingService.NO_TOKEN_ERROR, start, end);
         }
         if (noToken > 0) {
-            reasons.add(new FailureReasonResponse(NotificationProcessingService.NO_TOKEN_ERROR, noToken));
+            reasons.add(new FailureReasonResponse(
+                    NotificationProcessingService.NO_TOKEN_ERROR, noToken, FailureReasonUnit.NOTIFICATION));
         }
 
         statsQueryRepository.countDeviceFailuresByErrorCode(category, start, end)
-                .forEach((errorCode, count) -> reasons.add(
-                        new FailureReasonResponse(Objects.requireNonNullElse(errorCode, UNKNOWN_ERROR_CODE), count)));
+                .forEach((errorCode, count) -> reasons.add(new FailureReasonResponse(
+                        Objects.requireNonNullElse(errorCode, UNKNOWN_ERROR_CODE),
+                        count,
+                        FailureReasonUnit.DEVICE_ATTEMPT)));
 
-        reasons.sort(Comparator.comparingLong(FailureReasonResponse::count).reversed());
+        reasons.sort(FAILURE_REASON_ORDER);
         return reasons;
     }
 
     /**
      * 알림 row 생성 시각부터 첫 열림까지 걸린 시간의 중앙값(초). 짝수 개면 낮은 쪽 중앙값을 쓴다.
      */
-    private Long getMedianSecondsToOpen(NotificationCategory category, Map<Long, LocalDateTime> firstOpenedAt) {
-        if (firstOpenedAt.isEmpty()) {
+    private Long getMedianSecondsToOpen(List<FirstOpen> firstOpens) {
+        if (firstOpens.isEmpty()) {
             return null;
         }
-        Map<Long, LocalDateTime> createdAt = statsQueryRepository.findCreatedAtByIds(category, firstOpenedAt.keySet());
-        List<Long> seconds = firstOpenedAt.entrySet().stream()
-                .filter(entry -> createdAt.containsKey(entry.getKey()))
-                .map(entry -> Math.max(0, Duration.between(createdAt.get(entry.getKey()), entry.getValue()).getSeconds()))
+        List<Long> seconds = firstOpens.stream()
+                .map(firstOpen -> Math.max(0,
+                        Duration.between(firstOpen.createdAt(), firstOpen.firstOpenedAt()).getSeconds()))
                 .sorted()
                 .toList();
-        if (seconds.isEmpty()) {
-            return null;
-        }
         return seconds.get((seconds.size() - 1) / 2);
     }
 
@@ -218,20 +228,35 @@ public class NotificationStatsService {
     private Map<NotificationCategory, CohortCounts> getCohortCounts(LocalDateTime start, LocalDateTime end) {
         Map<NotificationCategory, CohortCounts> cohorts = new LinkedHashMap<>();
         for (NotificationCategory category : NotificationCategory.values()) {
-            if (category.isUseTopic()) {
-                cohorts.put(category, new CohortCounts(
-                        Map.of(),
-                        statsQueryRepository.countDistinctScheduleMemberOpensBySendDate(category, start, end),
-                        statsQueryRepository.sumEventConsentingMembersBySendDate(
-                                start, end, statsQueryRepository.countConsentingMembers(category))));
-                continue;
-            }
-            cohorts.put(category, new CohortCounts(
-                    statsQueryRepository.countSentBySendDate(category, start, end),
-                    statsQueryRepository.countOpenedNotificationsBySendDate(category, start, end),
-                    Map.of()));
+            CohortCounts cohort = category.isUseTopic()
+                    ? getTopicCohortCounts(category, start, end)
+                    : getMemberCohortCounts(category, start, end);
+            cohorts.put(category, cohort);
         }
         return cohorts;
+    }
+
+    private CohortCounts getTopicCohortCounts(NotificationCategory category, LocalDateTime start, LocalDateTime end) {
+        return new CohortCounts(
+                Map.of(),
+                Map.of(),
+                statsQueryRepository.countDistinctScheduleMemberOpensBySendDate(category, start, end),
+                statsQueryRepository.sumEventConsentingMembersBySendDate(
+                        start, end, settingRepository.countConsentingMembers(category)));
+    }
+
+    /**
+     * 모든 기기가 알림을 꺼 둬 SENT로만 처리된 알림은 실제로 도착하지 않았으므로 발송 수(열림률 분모)에서 뺀다.
+     */
+    private CohortCounts getMemberCohortCounts(NotificationCategory category, LocalDateTime start, LocalDateTime end) {
+        Map<LocalDate, Long> sentToNoDevice = statsQueryRepository.countSentToNoDeviceBySendDate(category, start, end);
+        Map<LocalDate, Long> sent = new HashMap<>(statsQueryRepository.countSentBySendDate(category, start, end));
+        sentToNoDevice.forEach((date, count) -> sent.merge(date, -count, Long::sum));
+        return new CohortCounts(
+                sent,
+                sentToNoDevice,
+                statsQueryRepository.countOpenedNotificationsBySendDate(category, start, end),
+                Map.of());
     }
 
     /**
@@ -244,29 +269,44 @@ public class NotificationStatsService {
             for (NotificationCategory category : NotificationCategory.values()) {
                 CohortCounts cohort = cohorts.get(category);
                 Long sent = category.isUseTopic() ? null : cohort.sent().getOrDefault(date, 0L);
+                Long skippedAllDevices = category.isUseTopic() ? null : cohort.sentToNoDevice().getOrDefault(date, 0L);
                 Long estimatedRecipients = category.isUseTopic()
                         ? cohort.recipients().getOrDefault(date, 0L)
                         : null;
                 daily.add(new DailyStatsResponse(date, category, sent,
-                        cohort.opened().getOrDefault(date, 0L), estimatedRecipients));
+                        cohort.opened().getOrDefault(date, 0L), estimatedRecipients, skippedAllDevices));
             }
         }
         return daily;
     }
 
     /**
-     * 발송일별 수치. sent는 회원별 발송, recipients(발송 시점 수신 동의 회원 수)는 토픽 발송만 채운다.
+     * 발송일별 수치. sent(전 기기 스킵을 뺀 발송 수)와 sentToNoDevice(전 기기 스킵 수)는 회원별 발송,
+     * recipients(발송 시점 수신 동의 회원 수)는 토픽 발송만 채운다.
      */
     private record CohortCounts(Map<LocalDate, Long> sent,
+                                Map<LocalDate, Long> sentToNoDevice,
                                 Map<LocalDate, Long> opened,
                                 Map<LocalDate, Long> recipients) {
 
+        long sentTotal() {
+            return sum(sent);
+        }
+
+        long sentToNoDeviceTotal() {
+            return sum(sentToNoDevice);
+        }
+
         long openedTotal() {
-            return opened.values().stream().mapToLong(Long::longValue).sum();
+            return sum(opened);
         }
 
         long recipientsTotal() {
-            return recipients.values().stream().mapToLong(Long::longValue).sum();
+            return sum(recipients);
+        }
+
+        private static long sum(Map<LocalDate, Long> countsByDate) {
+            return countsByDate.values().stream().mapToLong(Long::longValue).sum();
         }
     }
 

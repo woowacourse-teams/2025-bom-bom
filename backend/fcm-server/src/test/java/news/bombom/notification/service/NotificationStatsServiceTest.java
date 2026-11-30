@@ -20,6 +20,7 @@ import news.bombom.notification.domain.SendResult.SendStatus;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse.DeliveryMode;
 import news.bombom.notification.dto.response.stats.CategoryStatsResponse.FailureReasonResponse;
+import news.bombom.notification.dto.response.stats.CategoryStatsResponse.FailureReasonUnit;
 import news.bombom.notification.dto.response.stats.DailyStatsResponse;
 import news.bombom.notification.dto.response.stats.NotificationStatsResponse;
 import news.bombom.notification.dto.response.stats.PlatformOpenCountResponse;
@@ -111,8 +112,8 @@ class NotificationStatsServiceTest {
                 .containsEntry(NotificationStatus.PENDING, 0L)
                 .containsEntry(NotificationStatus.SKIPPED, 0L);
         assertThat(article.failureReasons()).containsExactlyInAnyOrder(
-                new FailureReasonResponse(NotificationProcessingService.NO_TOKEN_ERROR, 1L),
-                new FailureReasonResponse("UNREGISTERED", 1L));
+                new FailureReasonResponse(NotificationProcessingService.NO_TOKEN_ERROR, 1L, FailureReasonUnit.NOTIFICATION),
+                new FailureReasonResponse("UNREGISTERED", 1L, FailureReasonUnit.DEVICE_ATTEMPT));
         assertThat(article.deviceSends().success()).isEqualTo(3L);
         assertThat(article.deviceSends().failure()).isEqualTo(1L);
         assertThat(article.opens().linked()).isEqualTo(2L);
@@ -123,6 +124,7 @@ class NotificationStatsServiceTest {
         assertThat(article.medianSecondsToOpen()).isEqualTo(60L);
         assertThat(article.consentingMembers()).isEqualTo(1L);
         assertThat(article.estimatedRecipients()).isNull();
+        assertThat(article.skippedAllDevices()).isZero();
     }
 
     @Test
@@ -167,6 +169,68 @@ class NotificationStatsServiceTest {
         assertThat(article.opens().uniqueLinked()).isEqualTo(1L);
         assertThat(article.openedOfSent()).isEqualTo(1L);
         assertThat(article.openRate()).isEqualTo(0.5);
+    }
+
+    @Test
+    void 알림을_받은_회원이_아닌_회원으로_기록된_열림은_고유_열림과_열림률에서_빠진다() {
+        ArticleArrivalNotification unopenedArticle = persistArticle(NotificationStatus.SENT, null);
+        persistOpen(NotificationCategory.ARTICLE, unopenedArticle.getId(), null, MEMBER_B, DevicePlatform.IOS,
+                LocalDateTime.now());
+        entityManager.flush();
+        entityManager.clear();
+
+        NotificationStatsResponse response = statsService.getStats(today.minusDays(1), today.plusDays(1));
+
+        CategoryStatsResponse article = findCategory(response, NotificationCategory.ARTICLE);
+        assertThat(article.opens().uniqueLinked()).isEqualTo(1L);
+        assertThat(article.openedOfSent()).isEqualTo(1L);
+        assertThat(article.openRate()).isEqualTo(1.0 / 3);
+        assertThat(findDaily(response, today, NotificationCategory.ARTICLE).opened()).isEqualTo(1L);
+    }
+
+    @Test
+    void 모든_기기가_알림을_꺼_둔_SENT_알림은_열림률_분모에서_빼고_따로_센다() {
+        ArticleArrivalNotification skippedArticle = persistArticle(NotificationStatus.SENT, null);
+        persistDeviceLog(skippedArticle.getId(), SendStatus.SKIPPED, null);
+        persistDeviceLog(skippedArticle.getId(), SendStatus.SKIPPED, null);
+        // 이전 시도가 실패했더라도 마지막 시도에서 모든 기기를 건너뛰어 SENT가 된 알림
+        ArticleArrivalNotification retriedSkippedArticle = persistArticle(NotificationStatus.SENT, null);
+        persistDeviceLog(retriedSkippedArticle.getId(), SendStatus.FAILED, "UNAVAILABLE");
+        persistDeviceLog(retriedSkippedArticle.getId(), SendStatus.SKIPPED, null);
+        // 한 기기라도 성공했으면 도착한 알림이다
+        ArticleArrivalNotification partlySkippedArticle = persistArticle(NotificationStatus.SENT, null);
+        persistDeviceLog(partlySkippedArticle.getId(), SendStatus.SKIPPED, null);
+        persistDeviceLog(partlySkippedArticle.getId(), SendStatus.SUCCESS, null);
+        entityManager.flush();
+        entityManager.clear();
+
+        NotificationStatsResponse response = statsService.getStats(today.minusDays(1), today.plusDays(1));
+
+        CategoryStatsResponse article = findCategory(response, NotificationCategory.ARTICLE);
+        assertThat(article.statusCounts()).containsEntry(NotificationStatus.SENT, 5L);
+        assertThat(article.skippedAllDevices()).isEqualTo(2L);
+        // 열림 1건 ÷ (SENT 5건 − 전 기기 스킵 2건)
+        assertThat(article.openRate()).isEqualTo(1.0 / 3);
+        assertThat(findDaily(response, today, NotificationCategory.ARTICLE))
+                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.ARTICLE, 3L, 1L, null, 2L));
+        assertThat(findCategory(response, NotificationCategory.EVENT).skippedAllDevices()).isNull();
+    }
+
+    @Test
+    void 실패_사유는_알림_건수_단위를_먼저_두고_단위마다_많은_순으로_정렬한다() {
+        persistDeviceLog(SendStatus.FAILED, "UNREGISTERED");
+        persistDeviceLog(SendStatus.FAILED, "UNREGISTERED");
+        persistDeviceLog(SendStatus.FAILED, "QUOTA_EXCEEDED");
+        entityManager.flush();
+        entityManager.clear();
+
+        NotificationStatsResponse response = statsService.getStats(today.minusDays(1), today.plusDays(1));
+
+        CategoryStatsResponse article = findCategory(response, NotificationCategory.ARTICLE);
+        assertThat(article.failureReasons()).containsExactly(
+                new FailureReasonResponse(NotificationProcessingService.NO_TOKEN_ERROR, 1L, FailureReasonUnit.NOTIFICATION),
+                new FailureReasonResponse("UNREGISTERED", 3L, FailureReasonUnit.DEVICE_ATTEMPT),
+                new FailureReasonResponse("QUOTA_EXCEEDED", 1L, FailureReasonUnit.DEVICE_ATTEMPT));
     }
 
     @Test
@@ -216,17 +280,17 @@ class NotificationStatsServiceTest {
 
         assertThat(response.daily()).hasSize(3 * NotificationCategory.values().length);
         assertThat(response.daily().get(0))
-                .isEqualTo(new DailyStatsResponse(today.minusDays(2), NotificationCategory.ARTICLE, 0L, 0L, null));
+                .isEqualTo(new DailyStatsResponse(today.minusDays(2), NotificationCategory.ARTICLE, 0L, 0L, null, 0L));
         // 발송 2건 중 1건이 열렸다. 발송 전 날짜에 기록된 열림도 발송일로 귀속돼 한 번만 센다.
         assertThat(findDaily(response, today, NotificationCategory.ARTICLE))
-                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.ARTICLE, 2L, 1L, null));
+                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.ARTICLE, 2L, 1L, null, 0L));
         // 토픽 발송은 발송 수가 없고, 발송된 스케줄의 (스케줄, 회원) 조합과 발송 시점 동의 회원 수를 센다.
         assertThat(findDaily(response, today, NotificationCategory.EVENT))
-                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.EVENT, null, 2L, 3L));
+                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.EVENT, null, 2L, 3L, null));
         assertThat(findDaily(response, today.minusDays(1), NotificationCategory.EVENT))
-                .isEqualTo(new DailyStatsResponse(today.minusDays(1), NotificationCategory.EVENT, null, 0L, 0L));
+                .isEqualTo(new DailyStatsResponse(today.minusDays(1), NotificationCategory.EVENT, null, 0L, 0L, null));
         assertThat(findDaily(response, today, NotificationCategory.INQUIRY_MESSAGE_ARRIVAL))
-                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.INQUIRY_MESSAGE_ARRIVAL, 0L, 0L, null));
+                .isEqualTo(new DailyStatsResponse(today, NotificationCategory.INQUIRY_MESSAGE_ARRIVAL, 0L, 0L, null, 0L));
     }
 
     @Test
@@ -291,9 +355,13 @@ class NotificationStatsServiceTest {
     }
 
     private void persistDeviceLog(SendStatus status, String errorCode) {
+        persistDeviceLog(openedArticle.getId(), status, errorCode);
+    }
+
+    private void persistDeviceLog(Long notificationId, SendStatus status, String errorCode) {
         entityManager.persist(NotificationDeviceSendLog.builder()
                 .category(NotificationCategory.ARTICLE)
-                .notificationId(openedArticle.getId())
+                .notificationId(notificationId)
                 .memberId(MEMBER_A)
                 .deviceUuid("device")
                 .status(status)

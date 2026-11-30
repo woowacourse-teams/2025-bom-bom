@@ -12,7 +12,7 @@ import news.bombom.event.repository.EventNotificationScheduleRepository;
 import news.bombom.notification.client.firebase.FcmNotificationSender;
 import news.bombom.notification.domain.NotificationCategory;
 import news.bombom.notification.dto.NotificationResult;
-import news.bombom.notification.repository.NotificationStatsQueryRepository;
+import news.bombom.notification.service.NotificationSettingService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +25,7 @@ public class EventNotificationService {
     private final EventNotificationScheduleRepository scheduleRepository;
     private final EventService eventService;
     private final FcmNotificationSender fcmNotificationSender;
-    private final NotificationStatsQueryRepository statsQueryRepository;
+    private final NotificationSettingService notificationSettingService;
     
     private static final String EVENT_TOPIC = NotificationCategory.EVENT.getTopicName(); // "bombom_event"
     private static final DateTimeFormatter DISPLAY_TIME_FORMATTER = DateTimeFormatter.ofPattern("M월 d일 (E) HH:mm", Locale.KOREA);
@@ -61,7 +61,7 @@ public class EventNotificationService {
      */
     private Integer countConsentingMembers(EventNotificationSchedule schedule) {
         try {
-            return Math.toIntExact(statsQueryRepository.countConsentingMembersInNewTransaction(NotificationCategory.EVENT));
+            return Math.toIntExact(notificationSettingService.countConsentingMembersInNewTransaction(NotificationCategory.EVENT));
         } catch (RuntimeException e) {
             log.warn("이벤트 알림 수신 동의 회원 수 집계 실패: scheduleId={}, error={}", schedule.getId(), e.getMessage());
             return null;

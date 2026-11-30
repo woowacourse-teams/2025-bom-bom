@@ -21,7 +21,7 @@ import news.bombom.event.repository.EventNotificationScheduleRepository;
 import news.bombom.notification.client.firebase.FcmNotificationSender;
 import news.bombom.notification.domain.NotificationCategory;
 import news.bombom.notification.dto.NotificationResult;
-import news.bombom.notification.repository.NotificationStatsQueryRepository;
+import news.bombom.notification.service.NotificationSettingService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,7 +49,7 @@ class EventNotificationServiceTest {
     private FcmNotificationSender fcmNotificationSender;
 
     @Mock
-    private NotificationStatsQueryRepository statsQueryRepository;
+    private NotificationSettingService notificationSettingService;
 
     @InjectMocks
     private EventNotificationService eventNotificationService;
@@ -118,7 +118,7 @@ class EventNotificationServiceTest {
         EventNotificationSchedule schedule = createSchedule(NotificationScheduleType.AT_START, null);
 
         when(eventService.getEvent(EVENT_ID)).thenReturn(event);
-        when(statsQueryRepository.countConsentingMembersInNewTransaction(NotificationCategory.EVENT)).thenReturn(120L);
+        when(notificationSettingService.countConsentingMembersInNewTransaction(NotificationCategory.EVENT)).thenReturn(120L);
         when(fcmNotificationSender.sendToTopic(anyString(), anyString(), anyString(), anyMap(), any()))
                 .thenReturn(NotificationResult.success("message-id-123"));
 
@@ -137,7 +137,7 @@ class EventNotificationServiceTest {
         EventNotificationSchedule schedule = createSchedule(NotificationScheduleType.AT_START, null);
 
         when(eventService.getEvent(EVENT_ID)).thenReturn(event);
-        when(statsQueryRepository.countConsentingMembersInNewTransaction(NotificationCategory.EVENT))
+        when(notificationSettingService.countConsentingMembersInNewTransaction(NotificationCategory.EVENT))
                 .thenThrow(new IllegalStateException("db error"));
         when(fcmNotificationSender.sendToTopic(anyString(), anyString(), anyString(), anyMap(), any()))
                 .thenReturn(NotificationResult.success("message-id-123"));

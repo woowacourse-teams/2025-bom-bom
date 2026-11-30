@@ -11,6 +11,7 @@ import news.bombom.notification.domain.NotificationCategory;
 import news.bombom.notification.dto.response.NotificationCategorySettingResponse;
 import news.bombom.notification.repository.MemberNotificationSettingRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -72,6 +73,22 @@ public class NotificationSettingService {
         return settingRepository.findByMemberIdAndCategory(memberId, category)
                 .map(MemberNotificationSetting::isEnabled)
                 .orElse(category.getDefaultSetting());
+    }
+
+    /**
+     * 토큰을 가진 회원 중 해당 카테고리 수신에 동의한 회원 수
+     */
+    public long countConsentingMembers(NotificationCategory category) {
+        return settingRepository.countConsentingMembers(category);
+    }
+
+    /**
+     * 발송 트랜잭션 안에서 쿼리가 실패하면 트랜잭션이 롤백 대상으로 표시돼 발송 완료 기록까지 롤백된다.
+     * 발송 중 지표용으로 셀 때는 별도 트랜잭션에서 센다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, readOnly = true)
+    public long countConsentingMembersInNewTransaction(NotificationCategory category) {
+        return settingRepository.countConsentingMembers(category);
     }
 
     private MemberNotificationSetting createDefaultSetting(Long memberId, NotificationCategory category) {

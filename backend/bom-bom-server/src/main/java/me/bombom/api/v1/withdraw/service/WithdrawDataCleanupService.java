@@ -11,6 +11,7 @@ import me.bombom.api.v1.challenge.service.ChallengeWithdrawService;
 import me.bombom.api.v1.coupon.service.CouponService;
 import me.bombom.api.v1.highlight.service.HighlightService;
 import me.bombom.api.v1.image.service.ImageUploadRateLimitService;
+import me.bombom.api.v1.literacyquiz.service.LiteracyQuizService;
 import me.bombom.api.v1.member.service.MemberFcmTokenService;
 import me.bombom.api.v1.member.service.MemberNotificationSettingService;
 import me.bombom.api.v1.member.service.WarningService;
@@ -46,6 +47,7 @@ public class WithdrawDataCleanupService {
     private final MemberNotificationSettingService memberNotificationSettingService;
     private final ImageUploadRateLimitService imageUploadRateLimitService;
     private final SignupSourceService signupSourceService;
+    private final LiteracyQuizService literacyQuizService;
 
     public boolean cleanupByMemberId(Long memberId) {
         return cleanupByMemberId(memberId, null);
@@ -68,6 +70,7 @@ public class WithdrawDataCleanupService {
         isSucceeded &= runSafely("알림 설정", memberId, memberNotificationSettingService::deleteAllByMemberId);
         isSucceeded &= runSafely("이미지 업로드 제한", memberId, imageUploadRateLimitService::deleteByMemberId);
         isSucceeded &= runSafely("가입 경로 직접 입력", memberId, signupSourceService::clearDetailByMemberId);
+        isSucceeded &= runSafely("문해력 평가 회원 연결", memberId, literacyQuizService::clearMemberIdByMemberId);
         return isSucceeded;
     }
 

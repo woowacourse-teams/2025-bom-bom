@@ -1,0 +1,5 @@
+{
+  "literacy_quiz_attempt": [
+    { "id": 201, "attempt_code": "HIDDEN23", "visitor_id": "visitor-hidden", "platform": "WEB", "ranked": true, "hidden": true, "started_at": "2026-11-06T09:00:00", "submitted_at": "2026-11-06T09:00:50", "correct_count": 5, "elapsed_seconds": 50, "answers": "1|1,3|3|2|4", "nickname": "숨김기록", "nickname_registered_at": "2026-11-06T09:01:00" }
+  ]
+}

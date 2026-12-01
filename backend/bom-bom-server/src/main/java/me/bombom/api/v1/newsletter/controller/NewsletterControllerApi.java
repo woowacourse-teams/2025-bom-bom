@@ -3,6 +3,7 @@ package me.bombom.api.v1.newsletter.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,12 +28,15 @@ public interface NewsletterControllerApi {
             """
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "뉴스레터 목록 조회 성공")
+            @ApiResponse(responseCode = "200", description = "뉴스레터 목록 조회 성공"),
+            @ApiResponse(responseCode = "400", description = "지원하지 않는 언어 코드")
     })
     NewslettersResponse getNewsletters(
             @Parameter(hidden = true) Long memberId,
             @Parameter(description = "휴재 뉴스레터 포함 여부") @RequestParam(required = false, defaultValue = "false") boolean includeSuspended,
-            @Parameter(description = "카테고리 ID (미입력 시 전체)") @RequestParam(required = false) Long categoryId
+            @Parameter(description = "카테고리 ID (미입력 시 전체)") @RequestParam(required = false) Long categoryId,
+            @Parameter(description = "응답 언어", schema = @Schema(allowableValues = {"ko", "en"}, defaultValue = "ko"))
+            @RequestParam(required = false, defaultValue = "ko") String language
     );
 
     @Operation(
@@ -41,12 +45,14 @@ public interface NewsletterControllerApi {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "뉴스레터 상세 조회 성공"),
-            @ApiResponse(responseCode = "400", description = "잘못된 요청 (유효하지 않은 ID)", content = @Content),
+            @ApiResponse(responseCode = "400", description = "유효하지 않은 ID 또는 지원하지 않는 언어 코드", content = @Content),
             @ApiResponse(responseCode = "404", description = "뉴스레터를 찾을 수 없음", content = @Content)
     })
     NewsletterWithDetailResponse getNewsletterWithDetail(
             @Parameter(hidden = true) Long memberId,
             @Positive(message = "id는 1 이상의 값이어야 합니다.")
-            @Parameter(description = "뉴스레터 ID") Long id
+            @Parameter(description = "뉴스레터 ID") Long id,
+            @Parameter(description = "응답 언어", schema = @Schema(allowableValues = {"ko", "en"}, defaultValue = "ko"))
+            @RequestParam(required = false, defaultValue = "ko") String language
     );
 }

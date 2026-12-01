@@ -8,12 +8,10 @@ import org.springframework.util.StringUtils;
 
 public record InquiryMessageContent(String content, List<String> imageUrls) {
 
-    public InquiryMessageContent(String content, List<String> imageUrls) {
+    public InquiryMessageContent {
         if (!StringUtils.hasText(content) && CollectionUtils.isEmpty(imageUrls)) {
             throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)
                     .addContext("reason", "content_or_images_required");
         }
-        this.content = content;
-        this.imageUrls = imageUrls;
     }
 }

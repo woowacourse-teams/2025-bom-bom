@@ -210,6 +210,54 @@ LITERACY_QUIZ_ATTEMPT = TableSpec(
     chunk_size=5000,
 )
 
+# 연속 읽기 지표(mart.streak_daily)용 세 테이블. 모두 회원 번호와 숫자·코드값만 있어 개인정보가 없다.
+
+# 매일 0시 초기화 때 전날 판정 결과(READ, NO_ARTICLE)를 회원별로 한 줄 남긴다(2026-12-01부터).
+# 행이 추가만 되고 운영 DB에서는 90일 지나면 지워진다. 증분으로 옮기면 BigQuery에는 지워진 날도 남는다.
+CONTINUE_READING_DAILY_RESULT = TableSpec(
+    name="continue_reading_daily_result",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("member_id", "INT64"),
+        Column("result_date", "DATE"),
+        Column("result", "STRING"),
+        Column("created_at", "DATETIME"),
+    ),
+    cluster_columns=("member_id",),
+)
+
+# 보호막 지급(GRANT)·사용(USE) 이력. 추가만 된다.
+CONTINUE_READING_SHIELD_HISTORY = TableSpec(
+    name="continue_reading_shield_history",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("member_id", "INT64"),
+        Column("type", "STRING"),
+        Column("reason", "STRING"),
+        Column("event_date", "DATE"),
+        Column("quantity", "INT64"),
+        Column("created_at", "DATETIME"),
+    ),
+    cluster_columns=("member_id",),
+)
+
+# 회원별 현재 연속 읽기 일수. 매일 값이 바뀌어 전체 교체로 옮긴다(회원 수만큼, 1만여 행).
+# raw에 실행마다 전체본이 쌓이므로 날짜별 연속 일수 분포는 raw에서 본다.
+CONTINUE_READING_REALTIME = TableSpec(
+    name="continue_reading_realtime",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("member_id", "INT64"),
+        Column("day_count", "INT64"),
+        Column("max_day_count", "INT64"),
+        Column("updated_at", "DATETIME"),
+    ),
+    mode=SNAPSHOT,
+)
+
 TABLES = {
     spec.name: spec
     for spec in (
@@ -222,6 +270,9 @@ TABLES = {
         WITHDRAWN_MEMBER,
         MEMBER_SIGNUP_SOURCE,
         LITERACY_QUIZ_ATTEMPT,
+        CONTINUE_READING_DAILY_RESULT,
+        CONTINUE_READING_SHIELD_HISTORY,
+        CONTINUE_READING_REALTIME,
     )
 }
 

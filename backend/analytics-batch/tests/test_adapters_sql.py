@@ -26,3 +26,13 @@ def test_core_ddl_for_existing_table_is_unchanged():
     ddl = sink().core_ddl(core.ARTICLE_READ_HISTORY)
 
     assert ddl.endswith("_extracted_at TIMESTAMP\n)\nPARTITION BY DATE(read_at)\nCLUSTER BY member_id")
+
+
+def test_continue_reading_tables_keep_only_member_and_streak_columns():
+    daily = sink().core_ddl(core.CONTINUE_READING_DAILY_RESULT)
+    realtime = sink().replace_sql(core.CONTINUE_READING_REALTIME)
+
+    assert "result_date DATE" in daily and daily.endswith(")\nCLUSTER BY member_id")
+    assert core.CONTINUE_READING_SHIELD_HISTORY.mode == core.INCREMENTAL
+    assert core.CONTINUE_READING_REALTIME.mode == core.SNAPSHOT
+    assert "SELECT id, member_id, day_count, max_day_count, updated_at, _run_id, _extracted_at" in realtime

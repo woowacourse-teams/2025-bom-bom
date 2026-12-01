@@ -14,6 +14,9 @@
 | `category` | 전체 교체 | id, name |
 | `withdrawn_member` | 전체 교체 | id, member_id, provider, 날짜 3개, 활동량 카운트 7개, created_at |
 | `member_signup_source` | 전체 교체 | id, member_id, source, created_at (기타 직접 입력 `detail`은 제외) |
+| `continue_reading_daily_result` | 증분 | id, member_id, result_date, result, created_at (운영은 90일 보관, BigQuery는 계속 남음) |
+| `continue_reading_shield_history` | 증분 | id, member_id, type, reason, event_date, quantity, created_at |
+| `continue_reading_realtime` | 전체 교체 | id, member_id, day_count, max_day_count, updated_at (날짜별 분포는 raw의 실행별 전체본으로 봄) |
 
 - **증분:** 추가만 되는 테이블입니다. 마지막 id 이후만 읽어 core에 합칩니다.
 - **전체 교체:** 값이 바뀌거나 지워지는 작은 테이블입니다. 매번 전체를 읽어 raw에 덧붙이고, 행 수가 맞으면 core를 그 실행 분량으로 통째로 바꿉니다. raw에는 날짜별 전체본이 남아서 과거 상태를 볼 수 있습니다.

@@ -131,6 +131,21 @@ class InquiryStartServiceTest {
     }
 
     @Test
+    void 이미지_없이_공백만_있는_첫_메시지면_문의방도_생성되지_않는다() {
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        CreateInquiryRoomRequest request = new CreateInquiryRoomRequest(categoryId, "   ", List.of());
+
+        assertThatThrownBy(() -> inquiryStartService.startInquiry(requester, request))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INPUT_VALUE);
+        assertSoftly(softly -> {
+            softly.assertThat(countRooms()).isZero();
+            softly.assertThat(countMessages()).isZero();
+            softly.assertThat(applicationEvents.stream(InquiryMessageSentEvent.class)).isEmpty();
+        });
+    }
+
+    @Test
     void 존재하지_않는_카테고리면_문의방과_메시지가_생성되지_않는다() {
         InquiryRequester requester = new InquiryRequester(1L, null);
         CreateInquiryRoomRequest request = new CreateInquiryRoomRequest(-1L, "문의합니다", List.of());

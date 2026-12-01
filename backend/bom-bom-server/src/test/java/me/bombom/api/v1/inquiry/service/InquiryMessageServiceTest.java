@@ -90,6 +90,17 @@ class InquiryMessageServiceTest {
     }
 
     @Test
+    void 이미지_없이_공백만_있는_메시지는_전송할_수_없다() {
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        SendInquiryMessageRequest request = new SendInquiryMessageRequest(" \n\t ", List.of());
+
+        assertThatThrownBy(() -> inquiryMessageService.sendMessage(requester, room.getId(), request))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INPUT_VALUE);
+    }
+
+    @Test
     void 이미지를_포함한_메시지를_전송하면_이미지가_순서대로_저장된다() {
         InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
         InquiryRequester requester = new InquiryRequester(1L, null);

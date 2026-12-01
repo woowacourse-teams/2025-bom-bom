@@ -24,6 +24,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -92,7 +93,7 @@ public class InquiryMessageService {
     }
 
     public void validateContentOrImages(String content, List<String> imageUrls) {
-        boolean hasContent = content != null && !content.isEmpty();
+        boolean hasContent = StringUtils.hasText(content);
         boolean hasImages = !CollectionUtils.isEmpty(imageUrls);
         if (!hasContent && !hasImages) {
             throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)

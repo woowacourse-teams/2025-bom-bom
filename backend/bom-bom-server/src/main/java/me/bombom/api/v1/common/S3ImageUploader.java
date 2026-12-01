@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import me.bombom.api.v1.common.exception.CServerErrorException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import org.springframework.stereotype.Component;
+import software.amazon.awssdk.awscore.AwsRequestOverrideConfiguration;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
@@ -24,6 +26,8 @@ import software.amazon.awssdk.services.s3.model.Tag;
 @Component
 @RequiredArgsConstructor
 public class S3ImageUploader {
+
+    private static final Duration TAGGING_API_CALL_TIMEOUT = Duration.ofSeconds(3);
 
     private final S3Template s3Template;
     private final S3Client s3Client;
@@ -59,7 +63,9 @@ public class S3ImageUploader {
 
     public Optional<Map<String, String>> getTags(String bucketName, String key) {
         try {
-            Map<String, String> tags = s3Client.getObjectTagging(request -> request.bucket(bucketName).key(key))
+            Map<String, String> tags = s3Client.getObjectTagging(request -> request.bucket(bucketName)
+                            .key(key)
+                            .overrideConfiguration(this::applyTaggingTimeout))
                     .tagSet()
                     .stream()
                     .collect(Collectors.toMap(Tag::key, Tag::value));
@@ -79,7 +85,8 @@ public class S3ImageUploader {
         try {
             s3Client.putObjectTagging(request -> request.bucket(bucketName)
                     .key(key)
-                    .tagging(tagging -> tagging.tagSet(toTagSet(tags))));
+                    .tagging(tagging -> tagging.tagSet(toTagSet(tags)))
+                    .overrideConfiguration(this::applyTaggingTimeout));
         } catch (SdkException e) {
             throw new CServerErrorException(ErrorDetail.INTERNAL_SERVER_ERROR)
                     .addContext("operation", "s3PutObjectTagging")
@@ -87,6 +94,10 @@ public class S3ImageUploader {
                     .addContext("key", key)
                     .addContext("message", e.getMessage());
         }
+    }
+
+    private void applyTaggingTimeout(AwsRequestOverrideConfiguration.Builder configuration) {
+        configuration.apiCallTimeout(TAGGING_API_CALL_TIMEOUT);
     }
 
     private ObjectMetadata toMetadata(Map<String, String> tags) {

@@ -28,6 +28,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 })
 public interface ReadingControllerApi {
 
+    String DEFAULT_STREAK_DAYS = "7";
+    String STREAK_DAYS_RANGE_MESSAGE =
+            "days는 " + StreakPeriod.MIN_DAYS + " 이상 " + StreakPeriod.MAX_DAYS + " 이하의 값이어야 합니다.";
+
     @Operation(summary = "읽기 정보 조회", description = "현재 사용자의 주간/오늘/연속 읽기 정보를 조회합니다.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "읽기 정보 조회 성공")
@@ -94,6 +98,7 @@ public interface ReadingControllerApi {
                     날짜는 KST 기준이며 오름차순입니다.
                     status 판정 순서: READ → PENDING(오늘, 아직 안 읽음. 오늘이 주말·공휴일이면 REST) → BEFORE_JOIN(가입일 이전) → SHIELD(보호막 사용) → REST(주말·공휴일) → NO_ARTICLE(받은 아티클이 없는 평일) → MISSED.
                     READ는 연속 읽기 계산이 실제로 쓴 값입니다. 오늘은 today_reading, 지난 날짜는 매일 0시 초기화 때 기록한 결과(90일 보관)를 씁니다.
+                    읽기 반영은 비동기라 방금 읽은 글은 반영이 끝난 뒤에 오늘이 READ로 보입니다. 읽기 제한에 걸린 읽기는 READ가 아닙니다.
                     기록이 시작되기 전 날짜는 읽은 기록으로 대신 판정하므로, 받은 아티클이 없던 평일도 MISSED로 보일 수 있습니다.
                     0시 초기화가 끝나기 전 잠깐 동안은 어제가 MISSED로 보일 수 있습니다.
                     """
@@ -106,9 +111,9 @@ public interface ReadingControllerApi {
     RecentContinueReadingResponse getRecentContinueReading(
             @Parameter(hidden = true) Member member,
             @Parameter(description = "조회할 일수, 오늘 포함 (기본 7, 1~31). 응답의 days 목록 길이가 된다", example = "7")
-            @RequestParam(defaultValue = StreakPeriod.DEFAULT_DAYS)
-            @Min(value = StreakPeriod.MIN_DAYS, message = StreakPeriod.DAYS_RANGE_MESSAGE)
-            @Max(value = StreakPeriod.MAX_DAYS, message = StreakPeriod.DAYS_RANGE_MESSAGE)
+            @RequestParam(defaultValue = DEFAULT_STREAK_DAYS)
+            @Min(value = StreakPeriod.MIN_DAYS, message = STREAK_DAYS_RANGE_MESSAGE)
+            @Max(value = StreakPeriod.MAX_DAYS, message = STREAK_DAYS_RANGE_MESSAGE)
             int days
     );
 

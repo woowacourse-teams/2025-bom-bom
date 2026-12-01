@@ -78,9 +78,9 @@ public class ReadingController implements ReadingControllerApi{
     @GetMapping("/streak/recent")
     public RecentContinueReadingResponse getRecentContinueReading(
             @LoginMember Member member,
-            @RequestParam(defaultValue = StreakPeriod.DEFAULT_DAYS)
-            @Min(value = StreakPeriod.MIN_DAYS, message = StreakPeriod.DAYS_RANGE_MESSAGE)
-            @Max(value = StreakPeriod.MAX_DAYS, message = StreakPeriod.DAYS_RANGE_MESSAGE)
+            @RequestParam(defaultValue = DEFAULT_STREAK_DAYS)
+            @Min(value = StreakPeriod.MIN_DAYS, message = STREAK_DAYS_RANGE_MESSAGE)
+            @Max(value = StreakPeriod.MAX_DAYS, message = STREAK_DAYS_RANGE_MESSAGE)
             int days
     ) {
         return continueReadingRecentService.getRecentContinueReading(member, days);

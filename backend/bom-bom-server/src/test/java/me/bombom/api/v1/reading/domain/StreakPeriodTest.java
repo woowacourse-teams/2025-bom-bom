@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import me.bombom.api.v1.common.exception.CIllegalArgumentException;
+import me.bombom.api.v1.common.exception.ErrorDetail;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -41,6 +43,14 @@ class StreakPeriodTest {
     @ValueSource(ints = {0, 32})
     void 허용_범위_밖의_일수는_만들_수_없다(int days) {
         assertThatThrownBy(() -> StreakPeriod.recent(TODAY, days))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INPUT_VALUE);
+    }
+
+    @Test
+    void 시작일이_종료일보다_늦은_기간은_만들_수_없다() {
+        assertThatThrownBy(() -> new StreakPeriod(TODAY.plusDays(1), TODAY))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INPUT_VALUE);
     }
 }

@@ -14,6 +14,7 @@ import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.common.holiday.domain.Holiday;
 import me.bombom.api.v1.common.holiday.repository.HolidayRepository;
 import me.bombom.api.v1.member.domain.Member;
+import me.bombom.api.v1.reading.config.ContinueReadingDailyResultProperties;
 import me.bombom.api.v1.reading.domain.ContinueReadingDailyResult;
 import me.bombom.api.v1.reading.domain.ContinueReadingDailyResultType;
 import me.bombom.api.v1.reading.domain.RecentStreakDays;
@@ -39,6 +40,7 @@ public class ContinueReadingRecentService {
     private final HolidayRepository holidayRepository;
     private final ContinueReadingShieldService continueReadingShieldService;
     private final ContinueReadingDailyResultService continueReadingDailyResultService;
+    private final ContinueReadingDailyResultProperties continueReadingDailyResultProperties;
     private final Clock clock;
 
     public RecentContinueReadingResponse getRecentContinueReading(Member member, int days) {
@@ -70,11 +72,11 @@ public class ContinueReadingRecentService {
     }
 
     /**
-     * 읽은 날을 정한다.
-     * - 지난 날: 0시에 연속 읽기 판정과 함께 기록한 READ (연속 계산이 실제로 쓴 값, 가이드 메일 읽기 포함)
-     * - 기록이 시작되기 전 날: 기록이 없으므로 읽은 기록(article_read_history)으로 대신 판정
-     * - 오늘: today_reading.read_count > 0 또는 오늘 읽은 기록.
-     *   읽기 반영은 비동기라, 방금 읽은 글이 바로 보이도록 읽은 기록도 함께 본다.
+     * 읽은 날을 정한다. 0시 배치가 READ로 기록하는 기준(연속 읽기에 반영된 읽기)과 같게 본다.
+     * - 지난 날: 0시에 연속 읽기 판정과 함께 기록한 READ (가이드 메일 읽기 포함, 읽기 제한에 걸린 읽기 제외)
+     * - 오늘: today_reading.read_count > 0. 0시 배치가 READ로 기록하는 조건과 같다.
+     *   읽기 반영은 비동기라 방금 읽은 글은 반영이 끝난 뒤에 READ로 보인다.
+     * - 기록 시작일 전 날: 기록이 없으므로 읽은 기록(article_read_history)으로 대신 판정
      */
     private Set<LocalDate> findReadDates(
             Long memberId,
@@ -82,16 +84,28 @@ public class ContinueReadingRecentService {
             List<ContinueReadingDailyResult> dailyResults
     ) {
         Set<LocalDate> readDates = new HashSet<>(datesOf(dailyResults, ContinueReadingDailyResultType.READ));
-        LocalDate recordStartDate = continueReadingDailyResultService.findRecordStartDate()
-                .orElse(period.endDate());
-        articleReadHistoryRepository.findReadDates(memberId, period.startInclusive(), period.endExclusive())
-                .stream()
-                .filter(date -> date.isBefore(recordStartDate) || date.equals(period.endDate()))
-                .forEach(readDates::add);
+        readDates.addAll(findReadDatesBeforeRecordStart(memberId, period));
         if (hasReadToday(memberId)) {
             readDates.add(period.endDate());
         }
         return readDates;
+    }
+
+    /**
+     * 기록 시작일 전의 지난 날만 읽은 기록으로 판정한다. 조회 기간이 모두 기록 시작일 이후면 조회하지 않는다.
+     */
+    private List<LocalDate> findReadDatesBeforeRecordStart(Long memberId, StreakPeriod period) {
+        LocalDate recordStartDate = continueReadingDailyResultProperties.recordStartDate();
+        LocalDate today = period.endDate();
+        LocalDate endExclusiveDate = recordStartDate.isBefore(today) ? recordStartDate : today;
+        if (!period.startDate().isBefore(endExclusiveDate)) {
+            return List.of();
+        }
+        return articleReadHistoryRepository.findReadDates(
+                memberId,
+                period.startInclusive(),
+                endExclusiveDate.atStartOfDay()
+        );
     }
 
     private boolean hasReadToday(Long memberId) {

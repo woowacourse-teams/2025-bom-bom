@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.util.List;
+import java.util.stream.IntStream;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.inquiry.domain.InquiryCategory;
@@ -18,6 +19,8 @@ import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -38,6 +41,9 @@ class InquiryStartServiceTest {
     @Autowired
     private ApplicationEvents applicationEvents;
 
+    @Autowired
+    private InquiryImageService inquiryImageService;
+
     private Long categoryId;
 
     @BeforeEach
@@ -48,7 +54,7 @@ class InquiryStartServiceTest {
     @Test
     void 첫_메시지와_함께_문의방을_생성한다() {
         InquiryRequester requester = new InquiryRequester(1L, null);
-        List<String> imageUrls = List.of("https://s3/img1.png", "https://s3/img2.png");
+        List<String> imageUrls = uploadImages(requester, 2);
 
         InquiryRoomResponse response = inquiryStartService.startInquiry(
                 requester, new CreateInquiryRoomRequest(categoryId, "첫 문의입니다", imageUrls));
@@ -92,7 +98,7 @@ class InquiryStartServiceTest {
         InquiryRequester requester = new InquiryRequester(1L, null);
 
         InquiryRoomResponse response = inquiryStartService.startInquiry(
-                requester, new CreateInquiryRoomRequest(categoryId, null, List.of("https://s3/img1.png")));
+                requester, new CreateInquiryRoomRequest(categoryId, null, uploadImages(requester, 1)));
 
         assertSoftly(softly -> {
             softly.assertThat(countRooms()).isEqualTo(1);
@@ -175,5 +181,13 @@ class InquiryStartServiceTest {
 
     private Integer countMessages() {
         return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM inquiry_message", Integer.class);
+    }
+
+    private List<String> uploadImages(InquiryRequester requester, int count) {
+        List<MultipartFile> images = IntStream.range(0, count)
+                .mapToObj(i -> (MultipartFile) new MockMultipartFile(
+                        "images", i + ".png", "image/png", ("image" + i).getBytes()))
+                .toList();
+        return inquiryImageService.uploadImages(requester, images);
     }
 }

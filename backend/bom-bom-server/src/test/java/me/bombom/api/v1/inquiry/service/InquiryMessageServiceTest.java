@@ -6,6 +6,8 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.sql.Timestamp;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
@@ -18,11 +20,15 @@ import me.bombom.api.v1.inquiry.repository.InquiryRoomRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.support.integration.IntegrationTest;
+import me.bombom.support.s3.FakeS3ImageUploader;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.web.multipart.MultipartFile;
 
 @RecordApplicationEvents
 @IntegrationTest
@@ -42,6 +48,15 @@ class InquiryMessageServiceTest {
 
     @Autowired
     private ApplicationEvents applicationEvents;
+
+    @Autowired
+    private InquiryImageService inquiryImageService;
+
+    @Autowired
+    private FakeS3ImageUploader fakeS3ImageUploader;
+
+    @Value("${spring.cloud.aws.s3.inquiry-bucket}")
+    private String inquiryBucketName;
 
     @Test
     void 메시지를_삭제하면_물리적으로_삭제되지_않고_deletedAt만_채워진다() {
@@ -104,7 +119,7 @@ class InquiryMessageServiceTest {
     void 이미지를_포함한_메시지를_전송하면_이미지가_순서대로_저장된다() {
         InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
         InquiryRequester requester = new InquiryRequester(1L, null);
-        List<String> imageUrls = List.of("https://s3/img1.png", "https://s3/img2.png");
+        List<String> imageUrls = uploadImages(requester, 2);
 
         InquiryMessageResponse sent = inquiryMessageService.sendMessage(
                 requester, room.getId(), new SendInquiryMessageRequest("사진 첨부", imageUrls));
@@ -116,6 +131,70 @@ class InquiryMessageServiceTest {
             softly.assertThat(sent.imageUrls()).containsExactlyElementsOf(imageUrls);
             softly.assertThat(savedImageUrls).containsExactlyElementsOf(imageUrls);
         });
+    }
+
+    @Test
+    void 업로드한_이미지는_메시지에_첨부되기_전까지_pending_상태다() {
+        InquiryRequester requester = new InquiryRequester(1L, null);
+
+        List<String> imageUrls = uploadImages(requester, 1);
+
+        assertThat(tagsOf(imageUrls.getFirst())).containsEntry("status", "pending");
+    }
+
+    @Test
+    void 메시지에_첨부된_이미지는_linked_상태로_확정된다() {
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        List<String> imageUrls = uploadImages(requester, 2);
+
+        inquiryMessageService.sendMessage(
+                requester, room.getId(), new SendInquiryMessageRequest("사진 첨부", imageUrls));
+
+        assertSoftly(softly -> imageUrls.forEach(imageUrl ->
+                softly.assertThat(tagsOf(imageUrl)).containsEntry("status", "linked")));
+    }
+
+    @Test
+    void 다른_사람이_업로드한_이미지는_첨부할_수_없다() {
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        List<String> othersImageUrls = uploadImages(new InquiryRequester(2L, null), 1);
+        SendInquiryMessageRequest request = new SendInquiryMessageRequest("남의 사진", othersImageUrls);
+
+        assertThatThrownBy(() -> inquiryMessageService.sendMessage(requester, room.getId(), request))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INQUIRY_IMAGE);
+        assertSoftly(softly -> {
+            softly.assertThat(countMessages(room.getId())).isZero();
+            softly.assertThat(tagsOf(othersImageUrls.getFirst())).containsEntry("status", "pending");
+        });
+    }
+
+    @Test
+    void 업로드하지_않은_외부_이미지_URL은_첨부할_수_없다() {
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        SendInquiryMessageRequest request = new SendInquiryMessageRequest(
+                "외부 사진", List.of("https://evil.example.com/inquiry/202612/image.png"));
+
+        assertThatThrownBy(() -> inquiryMessageService.sendMessage(requester, room.getId(), request))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INQUIRY_IMAGE);
+        assertThat(countMessages(room.getId())).isZero();
+    }
+
+    @Test
+    void 버킷에_존재하지_않는_이미지는_첨부할_수_없다() {
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        String notUploadedImageUrl = fakeS3ImageUploader.getUrl(inquiryBucketName, "inquiry/202612/not-uploaded.png");
+        SendInquiryMessageRequest request = new SendInquiryMessageRequest("없는 사진", List.of(notUploadedImageUrl));
+
+        assertThatThrownBy(() -> inquiryMessageService.sendMessage(requester, room.getId(), request))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INQUIRY_IMAGE);
+        assertThat(countMessages(room.getId())).isZero();
     }
 
     @Test
@@ -210,6 +289,27 @@ class InquiryMessageServiceTest {
             softly.assertThat(messages).hasSize(1);
             softly.assertThat(messages.get(0).adminNickname()).isNull();
         });
+    }
+
+    private List<String> uploadImages(InquiryRequester requester, int count) {
+        List<MultipartFile> images = IntStream.range(0, count)
+                .mapToObj(i -> (MultipartFile) new MockMultipartFile(
+                        "images", i + ".png", "image/png", ("image" + i).getBytes()))
+                .toList();
+        return inquiryImageService.uploadImages(requester, images);
+    }
+
+    private Map<String, String> tagsOf(String imageUrl) {
+        return fakeS3ImageUploader.getTags(inquiryBucketName, objectKeyOf(imageUrl)).orElseThrow();
+    }
+
+    private String objectKeyOf(String imageUrl) {
+        return imageUrl.substring(imageUrl.indexOf("inquiry/"));
+    }
+
+    private Integer countMessages(Long roomId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM inquiry_message WHERE room_id = ?", Integer.class, roomId);
     }
 
     private void insertAdminMessage(Long roomId, Long adminId, String content) {

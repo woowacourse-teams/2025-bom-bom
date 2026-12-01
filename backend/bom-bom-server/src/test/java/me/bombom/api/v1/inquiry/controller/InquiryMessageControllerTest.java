@@ -39,7 +39,7 @@ class InquiryMessageControllerTest {
     @Test
     @ResetsAcceptanceData
     void 이미지를_포함해_메시지를_전송한다() {
-        List<String> imageUrls = List.of("https://s3/img1.png", "https://s3/img2.png");
+        List<String> imageUrls = uploadImages(1, 2);
 
         Map<String, Object> result = sendMessage(1, "사진 첨부합니다", imageUrls)
                 .then()
@@ -70,7 +70,7 @@ class InquiryMessageControllerTest {
     @Test
     @ResetsAcceptanceData
     void 내용_없이_이미지만_보낼_수_있다() {
-        List<String> imageUrls = List.of("https://s3/img1.png");
+        List<String> imageUrls = uploadImages(1, 1);
 
         Map<String, Object> result = sendMessage(1, null, imageUrls)
                 .then()
@@ -83,6 +83,22 @@ class InquiryMessageControllerTest {
             softly.assertThat(result.get("content")).isEqualTo("");
             softly.assertThat((List<String>) result.get("imageUrls")).isEqualTo(imageUrls);
         });
+    }
+
+    @Test
+    void 업로드하지_않은_이미지_URL은_거부한다() {
+        sendMessage(1, "외부 사진", List.of("https://s3/img1.png"))
+                .then()
+                .statusCode(400);
+    }
+
+    @Test
+    void 다른_회원이_업로드한_이미지는_거부한다() {
+        List<String> othersImageUrls = uploadImages(2, 1);
+
+        sendMessage(1, "남의 사진", othersImageUrls)
+                .then()
+                .statusCode(400);
     }
 
     @Test
@@ -315,5 +331,21 @@ class InquiryMessageControllerTest {
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> messages(Map<String, Object> page) {
         return (List<Map<String, Object>>) page.get("messages");
+    }
+
+    private List<String> uploadImages(int memberId, int count) {
+        RequestSpecification request = RestAssured.given()
+                .accept(ContentType.JSON)
+                .header(AcceptanceTestHeaders.MEMBER_ID, memberId);
+        for (int i = 0; i < count; i++) {
+            request.multiPart("images", i + ".png", ("image" + i).getBytes(), "image/png");
+        }
+        return request.when()
+                .post("/api/v1/inquiries/images")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getList("imageUrls", String.class);
     }
 }

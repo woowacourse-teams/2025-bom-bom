@@ -34,6 +34,7 @@ public class InquiryMessageService {
     private final InquiryMessageRepository inquiryMessageRepository;
     private final InquiryMessageImageRepository inquiryMessageImageRepository;
     private final InquiryRoomService inquiryRoomService;
+    private final InquiryImageService inquiryImageService;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
 
@@ -52,6 +53,7 @@ public class InquiryMessageService {
         InquiryMessage message = inquiryMessageRepository.save(
                 InquiryMessage.createUserMessage(room.getId(), messageContent.content()));
         List<InquiryMessageImage> images = saveImages(message.getId(), messageContent.imageUrls());
+        confirmImages(room, messageContent.imageUrls());
 
         applicationEventPublisher.publishEvent(
                 new InquiryMessageSentEvent(message.getContent(), room.getAssigneeId()));
@@ -110,6 +112,13 @@ public class InquiryMessageService {
             throw new CIllegalArgumentException(ErrorDetail.FORBIDDEN_RESOURCE)
                     .addContext("messageId", message.getId());
         }
+    }
+
+    private void confirmImages(InquiryRoom room, List<String> imageUrls) {
+        if (CollectionUtils.isEmpty(imageUrls)) {
+            return;
+        }
+        inquiryImageService.confirmImages(room, imageUrls);
     }
 
     private List<InquiryMessageImage> saveImages(Long messageId, List<String> imageUrls) {

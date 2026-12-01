@@ -4,6 +4,7 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 import java.util.List;
 import java.util.Map;
 import me.bombom.support.acceptance.AcceptanceTest;
@@ -17,6 +18,8 @@ class InquiryRoomControllerTest {
     @Test
     @ResetsAcceptanceData
     void 회원이_첫_메시지와_함께_문의_채팅방을_생성한다() {
+        List<String> imageUrls = uploadImages(1, 1);
+
         Map<String, Object> result = RestAssured.given()
                 .accept(ContentType.JSON)
                 .contentType(ContentType.JSON)
@@ -24,7 +27,7 @@ class InquiryRoomControllerTest {
                 .body(Map.of(
                         "categoryId", 1,
                         "content", "첫 문의입니다",
-                        "imageUrls", List.of("https://s3/img1.png")
+                        "imageUrls", imageUrls
                 ))
                 .when()
                 .post("/api/v1/inquiries/rooms")
@@ -300,5 +303,21 @@ class InquiryRoomControllerTest {
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> content(Map<String, Object> page) {
         return (List<Map<String, Object>>) page.get("content");
+    }
+
+    private List<String> uploadImages(int memberId, int count) {
+        RequestSpecification request = RestAssured.given()
+                .accept(ContentType.JSON)
+                .header(AcceptanceTestHeaders.MEMBER_ID, memberId);
+        for (int i = 0; i < count; i++) {
+            request.multiPart("images", i + ".png", ("image" + i).getBytes(), "image/png");
+        }
+        return request.when()
+                .post("/api/v1/inquiries/images")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getList("imageUrls", String.class);
     }
 }

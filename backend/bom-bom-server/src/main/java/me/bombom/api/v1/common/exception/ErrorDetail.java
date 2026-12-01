@@ -26,6 +26,7 @@ public enum ErrorDetail {
     MISSING_REQUESTER_IDENTIFIER(HttpStatus.BAD_REQUEST, "M013", "회원 또는 게스트 식별값이 필요합니다."),
     MULTIPART_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "M014", "업로드 가능한 파일 크기를 초과했습니다."),
     IMAGE_UPLOAD_RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "M015", "이미지 업로드 횟수 제한을 초과했습니다. 잠시 후 다시 시도해주세요."),
+    INVALID_INQUIRY_IMAGE(HttpStatus.BAD_REQUEST, "M016", "유효하지 않은 이미지입니다. 이미지를 다시 업로드해주세요."),
 
     /*
      * J : 인증

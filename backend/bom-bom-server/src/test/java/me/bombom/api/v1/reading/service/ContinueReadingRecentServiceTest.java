@@ -50,6 +50,8 @@ class ContinueReadingRecentServiceTest {
     // 2026-11-27(금) 12:00 KST
     private static final Instant NOW = Instant.parse("2026-11-27T03:00:00Z");
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 27);
+    // application-test.properties의 bombom.continue-reading.daily-result.record-start-date
+    private static final LocalDate RECORD_START_DATE = LocalDate.of(2026, 11, 24);
 
     @Autowired
     private ContinueReadingRecentService continueReadingRecentService;
@@ -101,10 +103,11 @@ class ContinueReadingRecentServiceTest {
         saveContinueReading(member, 3);
         saveTodayReading(member, 0);
 
+        // 기록 시작일(11-24) 전은 읽은 기록으로, 이후는 0시에 기록한 일별 결과로 판정한다
         saveRead(member, LocalDateTime.of(2026, 11, 20, 23, 59, 59)); // 조회 범위 밖
-        saveRead(member, LocalDateTime.of(2026, 11, 22, 10, 0));      // 일요일에 읽음
-        saveRead(member, LocalDateTime.of(2026, 11, 26, 0, 0));
-        saveRead(member, LocalDateTime.of(2026, 11, 26, 23, 59, 59)); // 같은 날 여러 번 읽음
+        saveRead(member, LocalDateTime.of(2026, 11, 22, 0, 0));       // 일요일에 읽음
+        saveRead(member, LocalDateTime.of(2026, 11, 22, 23, 59, 59)); // 같은 날 여러 번 읽음
+        saveDailyResult(member, LocalDate.of(2026, 11, 26), ContinueReadingDailyResultType.READ);
         saveShieldUse(member, LocalDate.of(2026, 11, 23));
         continueReadingShieldHistoryRepository.save(ContinueReadingShieldHistory.grant(
                 member.getId(),
@@ -162,30 +165,14 @@ class ContinueReadingRecentServiceTest {
     }
 
     @Test
-    void 오늘_0시에_읽었으면_오늘은_READ다() {
-        // given
-        Member member = saveMemberJoinedAt(LocalDateTime.of(2026, 1, 1, 9, 0));
-        saveContinueReading(member, 1);
-        saveTodayReading(member, 0);
-        saveRead(member, TODAY.atStartOfDay());
-
-        // when
-        RecentContinueReadingResponse response = continueReadingRecentService.getRecentContinueReading(member, 1);
-
-        // then
-        assertThat(response.days())
-                .extracting(StreakDayResponse::date, StreakDayResponse::status)
-                .containsExactly(tuple(TODAY, StreakDayStatus.READ));
-    }
-
-    @Test
-    void 기록이_시작된_날부터는_일별_결과로만_지난_날의_읽음을_판정한다() {
-        // given: 11-24부터 일별 결과 기록이 있음. 11-25는 읽은 기록은 있지만 연속에 반영되지 않음(읽기 제한 등)
+    void 기록_시작일부터는_일별_결과로만_지난_날의_읽음을_판정한다() {
+        // given: 기록 시작일은 11-24. 11-25는 읽은 기록은 있지만 연속에 반영되지 않음(읽기 제한 등)
         Member member = saveMemberJoinedAt(LocalDateTime.of(2026, 1, 1, 9, 0));
         saveContinueReading(member, 0);
         saveTodayReading(member, 0);
-        saveRead(member, LocalDateTime.of(2026, 11, 23, 10, 0)); // 기록 시작 전
-        saveDailyResult(member, LocalDate.of(2026, 11, 24), ContinueReadingDailyResultType.NO_ARTICLE);
+        saveRead(member, LocalDateTime.of(2026, 11, 23, 23, 59, 59)); // 기록 시작 전
+        saveRead(member, RECORD_START_DATE.atStartOfDay());             // 기록 시작일, 일별 결과는 NO_ARTICLE
+        saveDailyResult(member, RECORD_START_DATE, ContinueReadingDailyResultType.NO_ARTICLE);
         saveRead(member, LocalDateTime.of(2026, 11, 25, 10, 0)); // 기록 시작 후, READ 기록 없음
 
         // when
@@ -204,12 +191,29 @@ class ContinueReadingRecentServiceTest {
     }
 
     @Test
-    void 오늘_읽은_기록이_있으면_연속_읽기_반영_전이어도_오늘은_READ다() {
-        // given: 읽기 반영(비동기) 전이라 today_reading.read_count는 아직 0
+    void 오늘_읽은_기록이_있어도_연속_읽기에_반영되지_않았으면_오늘은_PENDING이다() {
+        // given: 읽기 제한에 걸려 today_reading.read_count가 오르지 않음. 0시 배치도 READ로 기록하지 않는다
         Member member = saveMemberJoinedAt(LocalDateTime.of(2026, 1, 1, 9, 0));
         saveContinueReading(member, 0);
         saveTodayReading(member, 0);
-        saveDailyResult(member, LocalDate.of(2026, 11, 26), ContinueReadingDailyResultType.READ);
+        saveRead(member, TODAY.atStartOfDay());
+        saveRead(member, TODAY.atTime(11, 0));
+
+        // when
+        RecentContinueReadingResponse response = continueReadingRecentService.getRecentContinueReading(member, 1);
+
+        // then
+        assertThat(response.days())
+                .extracting(StreakDayResponse::status)
+                .containsExactly(StreakDayStatus.PENDING);
+    }
+
+    @Test
+    void 오늘_연속_읽기에_반영된_읽기가_있으면_오늘은_READ다() {
+        // given
+        Member member = saveMemberJoinedAt(LocalDateTime.of(2026, 1, 1, 9, 0));
+        saveContinueReading(member, 1);
+        saveTodayReading(member, 1);
         saveRead(member, TODAY.atTime(11, 0));
 
         // when

@@ -165,7 +165,19 @@ public class LiteracyQuizService {
      */
     @Transactional
     public void claim(Member member, ClaimLiteracyQuizAttemptsRequest request) {
-        literacyQuizAttemptRepository.assignMemberByVisitorId(request.visitorId().strip(), member.getId());
+        linkVisitor(member.getId(), request.visitorId());
+    }
+
+    /**
+     * 그 방문자가 비회원으로 푼 시도에 회원을 붙이고, 붙인 시도 수를 돌려준다.
+     * 방문자 식별값이 비어 있으면 아무것도 하지 않는다. 이미 회원이 붙은 시도는 건드리지 않는다.
+     */
+    @Transactional
+    public int linkVisitor(Long memberId, String visitorId) {
+        if (!StringUtils.hasText(visitorId)) {
+            return 0;
+        }
+        return literacyQuizAttemptRepository.assignMemberByVisitorId(visitorId.strip(), memberId);
     }
 
     /**

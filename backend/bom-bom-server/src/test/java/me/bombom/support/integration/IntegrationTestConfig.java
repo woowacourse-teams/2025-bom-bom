@@ -1,8 +1,13 @@
 package me.bombom.support.integration;
 
 import jakarta.persistence.EntityManager;
+import java.time.Clock;
+import me.bombom.api.v1.literacyquiz.config.LiteracyQuizProperties;
+import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
+import me.bombom.api.v1.literacyquiz.service.LiteracyQuizStatisticsCache;
 import me.bombom.support.auth.FakeAppleOAuth2Service;
 import me.bombom.support.auth.FakeOAuth2LoginSuccessHandler;
+import me.bombom.support.literacyquiz.FakeLiteracyQuizService;
 import me.bombom.support.notification.FakeDiscordWebhookNotifier;
 import me.bombom.support.persistence.CleanUp;
 import me.bombom.support.s3.FakeS3ImageUploader;
@@ -53,6 +58,22 @@ public class IntegrationTestConfig {
     @Primary
     FakeS3ImageUploader fakeS3ImageUploader() {
         return new FakeS3ImageUploader();
+    }
+
+    @Bean
+    @Primary
+    FakeLiteracyQuizService fakeLiteracyQuizService(
+            LiteracyQuizAttemptRepository literacyQuizAttemptRepository,
+            LiteracyQuizStatisticsCache literacyQuizStatisticsCache,
+            LiteracyQuizProperties properties,
+            Clock clock
+    ) {
+        return new FakeLiteracyQuizService(
+                literacyQuizAttemptRepository,
+                literacyQuizStatisticsCache,
+                properties,
+                clock
+        );
     }
 
     @Bean

@@ -104,6 +104,7 @@ class OAuthLoginFlowTest {
     @AfterEach
     void cleanUp() {
         for (String state : states) jdbcTemplate.update("DELETE FROM apple_authorization_request WHERE state = ?", state);
+        jdbcTemplate.update("DELETE FROM literacy_quiz_attempt WHERE attempt_code LIKE 'SIGNUP%'");
         assertThat(TOKEN_FAILURES.get()).as("Local IdP must return valid test responses").isZero();
     }
 
@@ -276,6 +277,31 @@ class OAuthLoginFlowTest {
         assertThat(returning.jsonPath().getString("nickname")).isEqualTo("최동준");
     }
 
+    @Test
+    @ResetsAcceptanceData
+    void 가입할_때_문해력_평가_방문자_식별값을_보내면_비회원_기록을_새_회원에_붙인다() {
+        insertLiteracyAttempt("SIGNUP01", "signup-visitor", null);
+        insertLiteracyAttempt("SIGNUP02", "signup-visitor", 1L);
+
+        Response signup = signupWithRealApple("signup-link-code", "signup-visitor");
+
+        long memberId = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
+                .then().statusCode(200).extract().jsonPath().getLong("id");
+        assertThat(literacyAttemptMemberId("SIGNUP01")).isEqualTo(memberId);
+        assertThat(literacyAttemptMemberId("SIGNUP02")).isEqualTo(1L);
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 문해력_평가_방문자_식별값이_비어도_가입은_성공하고_기록은_그대로_둔다() {
+        insertLiteracyAttempt("SIGNUP01", "signup-visitor", null);
+
+        Response signup = signupWithRealApple("signup-blank-code", " ");
+
+        RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me").then().statusCode(200);
+        assertThat(literacyAttemptMemberId("SIGNUP01")).isNull();
+    }
+
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"{broken-json"})
@@ -289,6 +315,36 @@ class OAuthLoginFlowTest {
     private void useRealAppleLogin() {
         appleService.delegateWebLoginTo(realAppleService);
         successHandler.delegateTo(realSuccessHandler);
+    }
+
+    private Response signupWithRealApple(String code, String literacyVisitorId) {
+        useRealAppleLogin();
+        String userJson = "{\"email\":\"apple@bombom.news\",\"name\":{\"firstName\":\"동준\",\"lastName\":\"최\"}}";
+        Response login = realAppleCallback(code, userJson);
+        signupQuery(login);
+        Response csrf = RestAssured.given().cookies(login.getCookies()).get("/api/v1/auth/csrf")
+                .then().statusCode(200).extract().response();
+        Map<String, String> body = Map.of(
+                "email", "apple@bombom.news",
+                "nickname", "최동준",
+                "literacyVisitorId", literacyVisitorId
+        );
+        return RestAssured.given().cookies(login.getCookies())
+                .header("X-CSRF-TOKEN", csrf.jsonPath().getString("token"))
+                .contentType(ContentType.JSON).body(body)
+                .post("/api/v1/auth/signup").then().statusCode(201).extract().response();
+    }
+
+    private void insertLiteracyAttempt(String attemptCode, String visitorId, Long memberId) {
+        jdbcTemplate.update("""
+                INSERT INTO literacy_quiz_attempt (attempt_code, visitor_id, member_id, platform, ranked, started_at)
+                VALUES (?, ?, ?, 'WEB', FALSE, '2026-11-02 09:00:00')
+                """, attemptCode, visitorId, memberId);
+    }
+
+    private Long literacyAttemptMemberId(String attemptCode) {
+        return jdbcTemplate.queryForObject(
+                "SELECT member_id FROM literacy_quiz_attempt WHERE attempt_code = ?", Long.class, attemptCode);
     }
 
     private Response realAppleCallback(String code, String userJson) {

@@ -24,6 +24,7 @@ import me.bombom.api.v1.auth.util.UniqueUserInfoGenerator;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.common.exception.UnauthorizedException;
 import me.bombom.api.v1.common.resolver.LoginMember;
+import me.bombom.api.v1.literacyquiz.service.LiteracyQuizService;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.dto.request.MemberSignupRequest;
 import me.bombom.api.v1.member.service.MemberService;
@@ -55,6 +56,7 @@ public class AuthController implements AuthControllerApi{
     private final AppleOAuth2Service appleOAuth2Service;
     private final GoogleOAuth2LoginService googleOAuth2LoginService;
     private final UniqueUserInfoGenerator uniqueUserInfoGenerator;
+    private final LiteracyQuizService literacyQuizService;
     @Value("${server.servlet.session.cookie.same-site:None}")
     private String sessionCookieSameSite;
 
@@ -85,6 +87,7 @@ public class AuthController implements AuthControllerApi{
         session.removeAttribute("pendingMember");
 
         establishAuthentication(newMember, request, response);
+        linkLiteracyQuizAttempts(newMember.getId(), signupRequest.literacyVisitorId());
     }
 
     @Override
@@ -203,6 +206,18 @@ public class AuthController implements AuthControllerApi{
             String uniqueEmailLocalPart = uniqueUserInfoGenerator.getUniqueEmailLocalPart(nativeLoginRequest.email());
             String uniqueNickname = uniqueUserInfoGenerator.getUniqueNickname(nativeLoginRequest.nickname());
             return new NativeLoginResponse(false, uniqueEmailLocalPart, uniqueNickname);
+        }
+    }
+
+    /**
+     * 비회원으로 푼 문해력 평가 기록을 새 회원에 붙인다. 부가 기능이라 실패해도 가입은 성공으로 둔다.
+     * 회원 저장 트랜잭션이 끝난 뒤 따로 실행되므로, 여기서 실패해도 가입이 되돌려지지 않는다.
+     */
+    private void linkLiteracyQuizAttempts(Long memberId, String visitorId) {
+        try {
+            literacyQuizService.linkVisitor(memberId, visitorId);
+        } catch (Exception exception) {
+            log.warn("문해력 평가 기록 연결 실패 - memberId: {}", memberId, exception);
         }
     }
 

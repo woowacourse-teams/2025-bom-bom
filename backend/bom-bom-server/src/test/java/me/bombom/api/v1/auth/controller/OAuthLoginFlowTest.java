@@ -31,9 +31,11 @@ import me.bombom.api.v1.auth.handler.OAuth2LoginSuccessHandler;
 import me.bombom.api.v1.auth.service.AppleOAuth2Service;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.support.acceptance.AcceptanceTest;
+import me.bombom.support.acceptance.AdditionalAcceptanceDataSet;
 import me.bombom.support.acceptance.ResetsAcceptanceData;
 import me.bombom.support.auth.FakeAppleOAuth2Service;
 import me.bombom.support.auth.FakeOAuth2LoginSuccessHandler;
+import me.bombom.support.literacyquiz.FakeLiteracyQuizService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +63,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 class OAuthLoginFlowTest {
 
     private static final String COOKIE = "__Host-BOMBOM_APPLE_AUTH_FLOW";
+    private static final String SIGNUP_LITERACY_ATTEMPTS = "acceptance/auth/signup-literacy-attempts.json";
     private static final RSAKey KEY = createKey();
     private static final Map<String, String> NONCES = new ConcurrentHashMap<>();
     private static final AtomicInteger TOKEN_REQUESTS = new AtomicInteger();
@@ -76,6 +79,7 @@ class OAuthLoginFlowTest {
     @Autowired @Qualifier("OAuth2LoginSuccessHandler")
     private OAuth2LoginSuccessHandler realSuccessHandler;
     @Autowired private FakeOAuth2LoginSuccessHandler successHandler;
+    @Autowired private FakeLiteracyQuizService literacyQuizService;
 
     @DynamicPropertySource
     static void provider(DynamicPropertyRegistry properties) {
@@ -104,7 +108,6 @@ class OAuthLoginFlowTest {
     @AfterEach
     void cleanUp() {
         for (String state : states) jdbcTemplate.update("DELETE FROM apple_authorization_request WHERE state = ?", state);
-        jdbcTemplate.update("DELETE FROM literacy_quiz_attempt WHERE attempt_code LIKE 'SIGNUP%'");
         assertThat(TOKEN_FAILURES.get()).as("Local IdP must return valid test responses").isZero();
     }
 
@@ -278,11 +281,8 @@ class OAuthLoginFlowTest {
     }
 
     @Test
-    @ResetsAcceptanceData
+    @AdditionalAcceptanceDataSet(SIGNUP_LITERACY_ATTEMPTS)
     void 가입할_때_문해력_평가_방문자_식별값을_보내면_비회원_기록을_새_회원에_붙인다() {
-        insertLiteracyAttempt("SIGNUP01", "signup-visitor", null);
-        insertLiteracyAttempt("SIGNUP02", "signup-visitor", 1L);
-
         Response signup = signupWithRealApple("signup-link-code", "signup-visitor");
 
         long memberId = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
@@ -292,13 +292,25 @@ class OAuthLoginFlowTest {
     }
 
     @Test
-    @ResetsAcceptanceData
+    @AdditionalAcceptanceDataSet(SIGNUP_LITERACY_ATTEMPTS)
     void 문해력_평가_방문자_식별값이_비어도_가입은_성공하고_기록은_그대로_둔다() {
-        insertLiteracyAttempt("SIGNUP01", "signup-visitor", null);
-
         Response signup = signupWithRealApple("signup-blank-code", " ");
 
         RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me").then().statusCode(200);
+        assertThat(literacyAttemptMemberId("SIGNUP01")).isNull();
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet(SIGNUP_LITERACY_ATTEMPTS)
+    void 문해력_평가_기록_연결이_실패해도_가입은_성공한다() {
+        literacyQuizService.failLinkVisitor();
+
+        Response signup = signupWithRealApple("signup-link-fail-code", "signup-visitor");
+
+        Response member = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
+                .then().statusCode(200).extract().response();
+        assertThat(member.jsonPath().getString("email")).isEqualTo("apple@bombom.news");
+        assertThat(memberRepository.findById(member.jsonPath().getLong("id"))).isPresent();
         assertThat(literacyAttemptMemberId("SIGNUP01")).isNull();
     }
 
@@ -333,13 +345,6 @@ class OAuthLoginFlowTest {
                 .header("X-CSRF-TOKEN", csrf.jsonPath().getString("token"))
                 .contentType(ContentType.JSON).body(body)
                 .post("/api/v1/auth/signup").then().statusCode(201).extract().response();
-    }
-
-    private void insertLiteracyAttempt(String attemptCode, String visitorId, Long memberId) {
-        jdbcTemplate.update("""
-                INSERT INTO literacy_quiz_attempt (attempt_code, visitor_id, member_id, platform, ranked, started_at)
-                VALUES (?, ?, ?, 'WEB', FALSE, '2026-11-02 09:00:00')
-                """, attemptCode, visitorId, memberId);
     }
 
     private Long literacyAttemptMemberId(String attemptCode) {

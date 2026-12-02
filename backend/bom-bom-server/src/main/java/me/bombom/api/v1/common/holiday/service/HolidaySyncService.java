@@ -39,6 +39,10 @@ public class HolidaySyncService {
                 .findAllByDateBetween(year.atDay(1), year.atMonth(12).atEndOfMonth()).stream()
                 .collect(Collectors.toMap(Holiday::getDate, Function.identity()));
 
+        if (fetchedHolidays.isEmpty() && savedHolidays.values().stream().anyMatch(Holiday::isApiManaged)) {
+            throw new IllegalStateException(year + "년 공휴일 API 조회 결과가 비어 기존 공휴일을 유지합니다.");
+        }
+
         fetchedHolidays.forEach((date, name) -> {
             Holiday savedHoliday = savedHolidays.remove(date);
             if (savedHoliday == null) {

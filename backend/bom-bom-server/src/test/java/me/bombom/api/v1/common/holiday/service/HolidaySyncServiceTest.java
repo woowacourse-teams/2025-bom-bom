@@ -1,6 +1,7 @@
 package me.bombom.api.v1.common.holiday.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
@@ -108,6 +109,30 @@ class HolidaySyncServiceTest {
         assertThat(holidayRepository.findAll())
                 .extracting(Holiday::getDate, Holiday::getName)
                 .containsExactlyInAnyOrder(tuple(manual, "수동 휴일"), tuple(YEAR.atDay(3), "임시공휴일"));
+    }
+
+    @Test
+    void 기존_API_공휴일이_있으면_빈_응답을_거부하고_날짜를_보존한다() {
+        LocalDate date = YEAR.atDay(1);
+        fakeHolidayApiClient.respond(YEAR, List.of(holiday(date, "신정")));
+        holidaySyncService.sync(YEAR);
+        fakeHolidayApiClient.respond(YEAR, List.of());
+
+        assertThatThrownBy(() -> holidaySyncService.sync(YEAR))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("조회 결과가 비어");
+        assertThat(holidayRepository.findAll()).extracting(Holiday::getDate).containsExactly(date);
+    }
+
+    @Test
+    void 수동_등록한_공휴일만_있으면_빈_응답을_허용한다() {
+        LocalDate date = YEAR.atDay(1);
+        holidayRepository.save(holiday(date, "수동 휴일"));
+        fakeHolidayApiClient.respond(YEAR, List.of());
+
+        holidaySyncService.sync(YEAR);
+
+        assertThat(holidayRepository.findAll()).extracting(Holiday::getDate).containsExactly(date);
     }
 
     private Holiday holiday(LocalDate date, String name) {

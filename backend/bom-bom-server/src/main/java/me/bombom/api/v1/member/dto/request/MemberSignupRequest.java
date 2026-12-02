@@ -1,8 +1,10 @@
 package me.bombom.api.v1.member.dto.request;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import me.bombom.api.v1.member.enums.Gender;
 import me.bombom.api.v1.member.util.UserInfoValidator;
@@ -23,7 +25,11 @@ public record MemberSignupRequest(
         @JsonFormat(pattern = "yyyy-MM-dd")
         LocalDate birthDate,
 
-        Gender gender
+        Gender gender,
+
+        @Schema(description = "비회원으로 문해력 평가를 푼 브라우저의 방문자 식별값. 없으면 보내지 않는다.")
+        @Size(max = 64)
+        String literacyVisitorId
 ) {
         public MemberSignupRequest {
                 if (gender == null) {

@@ -32,6 +32,8 @@ import me.bombom.api.v1.challenge.service.ChallengeCommentReplyService;
 import me.bombom.api.v1.challenge.service.ChallengeCommentService;
 import me.bombom.api.v1.coupon.domain.CouponIssue;
 import me.bombom.api.v1.coupon.repository.CouponIssueRepository;
+import me.bombom.api.v1.image.domain.ImageUploadBucketKey;
+import me.bombom.api.v1.image.repository.ImageUploadTokenBucketRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.domain.MemberFcmToken;
 import me.bombom.api.v1.member.domain.MemberNotificationSetting;
@@ -45,6 +47,12 @@ import me.bombom.api.v1.reading.repository.MemberReadTokenBucketRepository;
 import me.bombom.api.v1.subscribe.domain.NewsletterSubscriptionCount;
 import me.bombom.api.v1.subscribe.domain.Subscribe;
 import me.bombom.api.v1.subscribe.repository.NewsletterSubscriptionCountRepository;
+import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizAttempt;
+import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizPlatform;
+import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
+import me.bombom.api.v1.signupsource.domain.MemberSignupSource;
+import me.bombom.api.v1.signupsource.domain.SignupSource;
+import me.bombom.api.v1.signupsource.repository.MemberSignupSourceRepository;
 import me.bombom.api.v1.subscribe.repository.SubscribeRepository;
 import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -90,6 +98,9 @@ class WithdrawDataCleanupServiceTest {
     private MemberReadTokenBucketRepository memberReadTokenBucketRepository;
 
     @Autowired
+    private ImageUploadTokenBucketRepository imageUploadTokenBucketRepository;
+
+    @Autowired
     private ArticleReadHistoryRepository articleReadHistoryRepository;
 
     @Autowired
@@ -118,6 +129,60 @@ class WithdrawDataCleanupServiceTest {
 
     @Autowired
     private NewsletterSubscriptionCountRepository newsletterSubscriptionCountRepository;
+
+    @Autowired
+    private MemberSignupSourceRepository memberSignupSourceRepository;
+
+    @Autowired
+    private LiteracyQuizAttemptRepository literacyQuizAttemptRepository;
+
+    @Test
+    void 탈퇴하면_문해력_평가_시도의_회원_연결만_끊고_기록은_남긴다() {
+        // given
+        Member member = memberRepository.save(TestFixture.uniqueMemberFixture());
+        LiteracyQuizAttempt attempt = literacyQuizAttemptRepository.save(LiteracyQuizAttempt.builder()
+                .attemptCode("WDRAWN23")
+                .visitorId("visitor-withdraw")
+                .memberId(member.getId())
+                .platform(LiteracyQuizPlatform.WEB)
+                .ranked(true)
+                .startedAt(LocalDateTime.of(2026, 11, 28, 12, 0))
+                .build());
+
+        // when
+        withdrawDataCleanupService.cleanupByMemberId(member.getId());
+
+        // then
+        LiteracyQuizAttempt cleaned = literacyQuizAttemptRepository.findById(attempt.getId()).orElseThrow();
+        assertSoftly(softly -> {
+            softly.assertThat(cleaned.getMemberId()).isNull();
+            softly.assertThat(cleaned.getVisitorId()).isEqualTo("visitor-withdraw");
+        });
+    }
+
+    @Test
+    void 탈퇴하면_가입_경로_직접_입력만_지우고_가입_경로는_남긴다() {
+        // given
+        Member member = memberRepository.save(TestFixture.uniqueMemberFixture());
+        memberSignupSourceRepository.save(MemberSignupSource.builder()
+                .memberId(member.getId())
+                .source(SignupSource.ETC)
+                .detail("학교 커뮤니티")
+                .build());
+
+        // when
+        withdrawDataCleanupService.cleanupByMemberId(member.getId());
+
+        // then
+        List<MemberSignupSource> signupSources = memberSignupSourceRepository.findAll().stream()
+                .filter(signupSource -> signupSource.getMemberId().equals(member.getId()))
+                .toList();
+        assertSoftly(softly -> {
+            softly.assertThat(signupSources).hasSize(1);
+            softly.assertThat(signupSources.getFirst().getSource()).isEqualTo(SignupSource.ETC);
+            softly.assertThat(signupSources.getFirst().getDetail()).isNull();
+        });
+    }
 
     @Test
     void 탈퇴_회원의_모든_도메인_데이터가_삭제된다() {
@@ -151,6 +216,8 @@ class WithdrawDataCleanupServiceTest {
                 .tokens(5)
                 .updatedAt(LocalDateTime.now())
                 .build());
+        imageUploadTokenBucketRepository.save(TestFixture.createImageUploadTokenBucket(
+                ImageUploadBucketKey.fromMemberId(memberId).value(), 5, LocalDateTime.now()));
         articleReadHistoryRepository.save(ArticleReadHistory.builder()
                 .memberId(memberId)
                 .articleId(1L)
@@ -233,6 +300,8 @@ class WithdrawDataCleanupServiceTest {
             softly.assertThat(challengeCommentLikeRepository.existsByParticipantIdAndCommentId(participantId, commentId))
                     .isFalse();
             softly.assertThat(memberReadTokenBucketRepository.findById(memberId)).isEmpty();
+            softly.assertThat(imageUploadTokenBucketRepository.findById(
+                    ImageUploadBucketKey.fromMemberId(memberId).value())).isEmpty();
             softly.assertThat(articleReadHistoryRepository.countByMemberId(memberId)).isZero();
             softly.assertThat(memberFcmTokenRepository.count()).isZero();
             softly.assertThat(articleArrivalNotificationRepository.count()).isZero();

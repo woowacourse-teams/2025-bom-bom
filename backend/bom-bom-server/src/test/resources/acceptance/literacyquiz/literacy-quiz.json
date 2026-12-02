@@ -1,0 +1,39 @@
+{
+  "member": [
+    {
+      "id": 1,
+      "provider": "provider",
+      "provider_id": "literacy-quiz-member",
+      "email": "literacy@bombom.news",
+      "nickname": "퀴즈회원",
+      "gender": "FEMALE",
+      "role_id": 1,
+      "created_at": "${CURRENT_DATE_TIME}",
+      "updated_at": "${CURRENT_DATE_TIME}"
+    },
+    {
+      "id": 2,
+      "provider": "provider",
+      "provider_id": "literacy-quiz-other",
+      "email": "other@bombom.news",
+      "nickname": "다른회원",
+      "gender": "MALE",
+      "role_id": 1,
+      "created_at": "${CURRENT_DATE_TIME}",
+      "updated_at": "${CURRENT_DATE_TIME}"
+    }
+  ],
+  "literacy_quiz_attempt": [
+    { "id": 1, "attempt_code": "TOPAAAAA", "visitor_id": "visitor-top", "platform": "WEB", "ranked": true, "started_at": "2026-11-01T10:00:00", "submitted_at": "2026-11-01T10:02:52", "correct_count": 5, "elapsed_seconds": 172, "answers": "1|1,3|3|2|4", "nickname": "출근길독서왕", "nickname_registered_at": "2026-11-01T10:03:00" },
+    { "id": 2, "attempt_code": "SECONDAA", "visitor_id": "visitor-second", "platform": "WEB", "ranked": true, "started_at": "2026-11-01T11:00:00", "submitted_at": "2026-11-01T11:03:20", "correct_count": 4, "elapsed_seconds": 200, "answers": "1|1,3|3|2|1", "nickname": "민지", "nickname_registered_at": "2026-11-01T11:04:00" },
+    { "id": 3, "attempt_code": "TIEEARLY", "visitor_id": "visitor-tie-early", "platform": "APP", "ranked": true, "started_at": "2026-11-01T11:56:09", "submitted_at": "2026-11-01T12:00:00", "correct_count": 4, "elapsed_seconds": 231, "answers": "1|1,3|3|2|1", "nickname": "빠른제출", "nickname_registered_at": "2026-11-01T12:01:00" },
+    { "id": 4, "attempt_code": "TIELATER", "visitor_id": "visitor-tie-later", "platform": "WEB", "ranked": true, "started_at": "2026-11-01T12:56:09", "submitted_at": "2026-11-01T13:00:00", "correct_count": 4, "elapsed_seconds": 231, "answers": "1|1,3|3|2|1", "nickname": "늦은제출", "nickname_registered_at": "2026-11-01T13:01:00" },
+    { "id": 5, "attempt_code": "NONAMEAA", "visitor_id": "visitor-noname", "platform": "WEB", "ranked": true, "started_at": "2026-11-01T12:26:09", "submitted_at": "2026-11-01T12:30:00", "correct_count": 4, "elapsed_seconds": 231, "answers": "1|1,3|3|2|1" },
+    { "id": 6, "attempt_code": "RETRYAAA", "visitor_id": "visitor-noname", "platform": "WEB", "ranked": false, "started_at": "2026-11-01T14:00:00", "submitted_at": "2026-11-01T14:01:40", "correct_count": 5, "elapsed_seconds": 100, "answers": "1|1,3|3|2|4" },
+    { "id": 7, "attempt_code": "STARTED1", "visitor_id": "visitor-started", "platform": "WEB", "ranked": true, "started_at": "2026-11-28T12:00:00" },
+    { "id": 8, "attempt_code": "CLAIMME1", "visitor_id": "visitor-claim", "platform": "WEB", "ranked": false, "started_at": "2026-11-02T09:00:00" },
+    { "id": 9, "attempt_code": "CLAIMED2", "visitor_id": "visitor-claim", "member_id": 2, "platform": "WEB", "ranked": false, "started_at": "2026-11-02T09:10:00" },
+    { "id": 10, "attempt_code": "LOGINMEM", "visitor_id": "visitor-member", "member_id": 1, "platform": "APP", "ranked": false, "started_at": "2026-11-03T09:00:00" },
+    { "id": 11, "attempt_code": "XSSNAME1", "visitor_id": "visitor-xss", "platform": "WEB", "ranked": false, "started_at": "2026-11-04T09:00:00", "submitted_at": "2026-11-04T09:00:45", "correct_count": 0, "elapsed_seconds": 45, "answers": "2|2|1|1|1", "nickname": "<script>\"&", "nickname_registered_at": "2026-11-04T09:01:00" }
+  ]
+}

@@ -20,7 +20,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Component
 public class HolidayApiClient {
 
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final int NUM_OF_ROWS = 100;
     private static final String SUCCESS_CODE = "00";
 

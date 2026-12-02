@@ -50,7 +50,8 @@ class HolidaySyncServiceTest {
     @Test
     void 이미_저장된_날짜는_이름을_갱신한다() {
         // given
-        holidayRepository.save(holiday(LocalDate.of(2030, 3, 4), "삼일절 대체공휴일"));
+        fakeHolidayApiClient.respond(YEAR, List.of(holiday(LocalDate.of(2030, 3, 4), "삼일절 대체공휴일")));
+        holidaySyncService.sync(YEAR);
         fakeHolidayApiClient.respond(YEAR, List.of(holiday(LocalDate.of(2030, 3, 4), "대체공휴일(삼일절)")));
 
         // when
@@ -92,6 +93,21 @@ class HolidaySyncServiceTest {
         assertThat(holidayRepository.findAll())
                 .extracting(Holiday::getDate, Holiday::getName)
                 .containsExactly(tuple(LocalDate.of(2030, 5, 5), "어린이날, 부처님오신날"));
+    }
+
+    @Test
+    void 일정이_변경되면_API가_등록한_날짜만_교체한다() {
+        LocalDate manual = YEAR.atDay(1);
+        holidayRepository.save(holiday(manual, "수동 휴일"));
+        fakeHolidayApiClient.respond(YEAR, List.of(holiday(manual, "공식 명칭"), holiday(YEAR.atDay(2), "임시공휴일")));
+        holidaySyncService.sync(YEAR);
+
+        fakeHolidayApiClient.respond(YEAR, List.of(holiday(YEAR.atDay(3), "임시공휴일")));
+        holidaySyncService.sync(YEAR);
+
+        assertThat(holidayRepository.findAll())
+                .extracting(Holiday::getDate, Holiday::getName)
+                .containsExactlyInAnyOrder(tuple(manual, "수동 휴일"), tuple(YEAR.atDay(3), "임시공휴일"));
     }
 
     private Holiday holiday(LocalDate date, String name) {

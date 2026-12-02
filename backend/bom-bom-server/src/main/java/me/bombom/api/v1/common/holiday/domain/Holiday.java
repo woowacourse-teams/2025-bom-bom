@@ -33,8 +33,12 @@ public class Holiday extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
+    @Column(nullable = false)
+    private boolean apiManaged;
+
     @Builder
-    public Holiday(Long id, @NonNull LocalDate date, @NonNull String name) {
+    public Holiday(Long id, @NonNull LocalDate date, @NonNull String name, boolean apiManaged) {
+        this.apiManaged = apiManaged;
         this.id = id;
         this.date = date;
         this.name = name;

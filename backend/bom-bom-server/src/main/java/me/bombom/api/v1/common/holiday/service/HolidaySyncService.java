@@ -23,7 +23,7 @@ public class HolidaySyncService {
     private final HolidayRepository holidayRepository;
 
     /**
-     * API에 없는 기존 공휴일(수동 추가 등)은 삭제하지 않는다.
+     * 수동 등록한 날짜는 유지하고 API에서 등록한 날짜만 갱신하거나 삭제한다.
      * 같은 날짜에 공휴일이 겹치면(예: 어린이날, 부처님오신날) 이름을 합쳐 저장한다.
      */
     @Transactional
@@ -40,16 +40,22 @@ public class HolidaySyncService {
                 .collect(Collectors.toMap(Holiday::getDate, Function.identity()));
 
         fetchedHolidays.forEach((date, name) -> {
-            Holiday savedHoliday = savedHolidays.get(date);
+            Holiday savedHoliday = savedHolidays.remove(date);
             if (savedHoliday == null) {
                 holidayRepository.save(Holiday.builder()
+                        .apiManaged(true)
                         .date(date)
                         .name(name)
                         .build());
                 return;
             }
-            savedHoliday.updateName(name);
+            if (savedHoliday.isApiManaged()) {
+                savedHoliday.updateName(name);
+            }
         });
+        savedHolidays.values().stream()
+                .filter(Holiday::isApiManaged)
+                .forEach(holidayRepository::delete);
         log.info("{}년 공휴일 동기화 완료 - {}건", year, fetchedHolidays.size());
     }
 }

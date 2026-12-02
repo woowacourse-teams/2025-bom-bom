@@ -56,23 +56,36 @@ public class HolidayApiClient {
                 .retrieve()
                 .body(String.class);
 
-        return parse(response);
+        return parse(response, year);
     }
 
-    private List<Holiday> parse(String response) {
+    private List<Holiday> parse(String response, Year year) {
         JsonNode root = readTree(response).path("response");
         if (!SUCCESS_CODE.equals(root.path("header").path("resultCode").asText())) {
             throw new IllegalStateException("공휴일 API 응답 오류: " + response);
         }
 
+        JsonNode body = root.path("body");
+        JsonNode totalCount = body.path("totalCount");
+        List<JsonNode> items = getItems(body.path("items"));
+        if (!totalCount.isIntegralNumber() || !totalCount.canConvertToInt() || totalCount.intValue() != items.size()) {
+            throw new IllegalStateException("공휴일 API 응답 건수가 일치하지 않습니다.");
+        }
         List<Holiday> holidays = new ArrayList<>();
-        for (JsonNode item : getItems(root.path("body").path("items"))) {
-            if ("Y".equals(item.path("isHoliday").asText())) {
-                holidays.add(Holiday.builder()
-                        .date(LocalDate.parse(item.path("locdate").asText(), DateTimeFormatter.BASIC_ISO_DATE))
-                        .name(item.path("dateName").asText())
-                        .build());
+        for (JsonNode item : items) {
+            String flag = item.path("isHoliday").asText();
+            if ("N".equals(flag)) {
+                continue;
             }
+            LocalDate date = LocalDate.parse(item.path("locdate").asText(), DateTimeFormatter.BASIC_ISO_DATE);
+            String name = item.path("dateName").asText("");
+            if (!"Y".equals(flag) || date.getYear() != year.getValue() || name.isBlank()) {
+                throw new IllegalStateException("공휴일 API 항목이 올바르지 않습니다.");
+            }
+            holidays.add(Holiday.builder()
+                    .date(date)
+                    .name(name)
+                    .build());
         }
         return holidays;
     }
@@ -81,6 +94,9 @@ public class HolidayApiClient {
      * 결과가 0건이면 items가 빈 문자열, 1건이면 item이 객체, 2건 이상이면 배열로 내려온다.
      */
     private List<JsonNode> getItems(JsonNode items) {
+        if (items.isTextual() && items.textValue().isEmpty()) {
+            return List.of();
+        }
         JsonNode item = items.path("item");
         if (item.isArray()) {
             List<JsonNode> result = new ArrayList<>();
@@ -90,7 +106,7 @@ public class HolidayApiClient {
         if (item.isObject()) {
             return List.of(item);
         }
-        return List.of();
+        throw new IllegalStateException("공휴일 API 응답에 항목 목록이 없습니다.");
     }
 
     private JsonNode readTree(String response) {

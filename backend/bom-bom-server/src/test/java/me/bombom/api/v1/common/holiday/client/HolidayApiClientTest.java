@@ -112,6 +112,17 @@ class HolidayApiClientTest {
                 .hasMessageContaining("SERVICE_KEY_IS_NOT_REGISTERED_ERROR");
     }
 
+    @Test
+    void 데이터가_누락된_응답은_정상적인_빈_목록으로_처리하지_않는다() {
+        respond("""
+                {"response":{"header":{"resultCode":"00"},"body":{"totalCount":1,"items":""}}}
+                """);
+
+        assertThatThrownBy(() -> holidayApiClient.getHolidays(Year.of(2026)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("건수");
+    }
+
     private void respond(String body) {
         server.createContext("/getRestDeInfo", exchange -> sendResponse(exchange, body));
     }

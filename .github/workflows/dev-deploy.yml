@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - server-dev
+    paths:
+      - 'backend/bom-bom-server/**'
+      - '.gitmodules'
+      - '.github/workflows/dev-deploy.yml'
 
 permissions:
   contents: read

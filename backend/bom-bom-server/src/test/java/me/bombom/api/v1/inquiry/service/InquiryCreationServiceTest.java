@@ -27,10 +27,10 @@ import org.springframework.test.context.event.RecordApplicationEvents;
 
 @RecordApplicationEvents
 @IntegrationTest
-class InquiryStartServiceTest {
+class InquiryCreationServiceTest {
 
     @Autowired
-    private InquiryStartService inquiryStartService;
+    private InquiryCreationService inquiryCreationService;
 
     @Autowired
     private InquiryCategoryRepository inquiryCategoryRepository;
@@ -56,7 +56,7 @@ class InquiryStartServiceTest {
         InquiryRequester requester = new InquiryRequester(1L, null);
         List<String> imageUrls = uploadImages(requester, 2);
 
-        InquiryRoomResponse response = inquiryStartService.startInquiry(
+        InquiryRoomResponse response = inquiryCreationService.createInquiry(
                 requester, new CreateInquiryRoomRequest(categoryId, "첫 문의입니다", imageUrls));
 
         String savedContent = jdbcTemplate.queryForObject(
@@ -82,7 +82,7 @@ class InquiryStartServiceTest {
         String guestId = "11111111-1111-4111-8111-111111111111";
         InquiryRequester requester = new InquiryRequester(null, guestId);
 
-        InquiryRoomResponse response = inquiryStartService.startInquiry(
+        InquiryRoomResponse response = inquiryCreationService.createInquiry(
                 requester, new CreateInquiryRoomRequest(categoryId, "비회원 문의", List.of()));
 
         String savedGuestId = jdbcTemplate.queryForObject(
@@ -97,7 +97,7 @@ class InquiryStartServiceTest {
     void 이미지만으로도_문의방을_생성할_수_있다() {
         InquiryRequester requester = new InquiryRequester(1L, null);
 
-        InquiryRoomResponse response = inquiryStartService.startInquiry(
+        InquiryRoomResponse response = inquiryCreationService.createInquiry(
                 requester, new CreateInquiryRoomRequest(categoryId, null, uploadImages(requester, 1)));
 
         assertSoftly(softly -> {
@@ -111,7 +111,7 @@ class InquiryStartServiceTest {
     void 첫_메시지를_작성하면_디스코드_알림_이벤트가_발행된다() {
         InquiryRequester requester = new InquiryRequester(1L, null);
 
-        inquiryStartService.startInquiry(requester, new CreateInquiryRoomRequest(categoryId, "첫 문의입니다", null));
+        inquiryCreationService.createInquiry(requester, new CreateInquiryRoomRequest(categoryId, "첫 문의입니다", null));
 
         List<InquiryMessageSentEvent> events = applicationEvents.stream(InquiryMessageSentEvent.class).toList();
         assertSoftly(softly -> {
@@ -126,7 +126,7 @@ class InquiryStartServiceTest {
         InquiryRequester requester = new InquiryRequester(1L, null);
         CreateInquiryRoomRequest request = new CreateInquiryRoomRequest(categoryId, "", List.of());
 
-        assertThatThrownBy(() -> inquiryStartService.startInquiry(requester, request))
+        assertThatThrownBy(() -> inquiryCreationService.createInquiry(requester, request))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INPUT_VALUE);
         assertSoftly(softly -> {
@@ -141,7 +141,7 @@ class InquiryStartServiceTest {
         InquiryRequester requester = new InquiryRequester(1L, null);
         CreateInquiryRoomRequest request = new CreateInquiryRoomRequest(categoryId, "   ", List.of());
 
-        assertThatThrownBy(() -> inquiryStartService.startInquiry(requester, request))
+        assertThatThrownBy(() -> inquiryCreationService.createInquiry(requester, request))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.INVALID_INPUT_VALUE);
         assertSoftly(softly -> {
@@ -156,7 +156,7 @@ class InquiryStartServiceTest {
         InquiryRequester requester = new InquiryRequester(1L, null);
         CreateInquiryRoomRequest request = new CreateInquiryRoomRequest(-1L, "문의합니다", List.of());
 
-        assertThatThrownBy(() -> inquiryStartService.startInquiry(requester, request))
+        assertThatThrownBy(() -> inquiryCreationService.createInquiry(requester, request))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.ENTITY_NOT_FOUND);
         assertSoftly(softly -> {
@@ -170,7 +170,7 @@ class InquiryStartServiceTest {
         InquiryRequester requester = new InquiryRequester(null, null);
         CreateInquiryRoomRequest request = new CreateInquiryRoomRequest(categoryId, "문의합니다", List.of());
 
-        assertThatThrownBy(() -> inquiryStartService.startInquiry(requester, request))
+        assertThatThrownBy(() -> inquiryCreationService.createInquiry(requester, request))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .hasFieldOrPropertyWithValue("errorDetail", ErrorDetail.MISSING_REQUESTER_IDENTIFIER);
     }

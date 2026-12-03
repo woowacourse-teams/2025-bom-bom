@@ -12,6 +12,7 @@ import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.inquiry.domain.InquiryMessage;
 import me.bombom.api.v1.inquiry.domain.InquiryMessageImage;
 import me.bombom.api.v1.inquiry.domain.InquiryRoom;
+import me.bombom.api.v1.inquiry.dto.InquiryMessageContent;
 import me.bombom.api.v1.inquiry.dto.InquiryMessageWithAdmin;
 import me.bombom.api.v1.inquiry.dto.InquiryRequester;
 import me.bombom.api.v1.inquiry.dto.request.SendInquiryMessageRequest;
@@ -33,23 +34,31 @@ public class InquiryMessageService {
     private final InquiryMessageRepository inquiryMessageRepository;
     private final InquiryMessageImageRepository inquiryMessageImageRepository;
     private final InquiryRoomService inquiryRoomService;
+    private final InquiryImageService inquiryImageService;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
 
     @Transactional
     public InquiryMessageResponse sendMessage(InquiryRequester requester, Long roomId,
                                               SendInquiryMessageRequest request) {
-        validateContentOrImages(request);
+        InquiryMessageContent messageContent = new InquiryMessageContent(request.content(), request.imageUrls());
         InquiryRoom room = inquiryRoomService.getOwnedRoom(roomId, requester);
 
+        WrittenUserMessage written = writeUserMessage(room, messageContent);
+        return InquiryMessageResponse.ofUserMessage(written.message(), written.images());
+    }
+
+    @Transactional
+    public WrittenUserMessage writeUserMessage(InquiryRoom room, InquiryMessageContent messageContent) {
         InquiryMessage message = inquiryMessageRepository.save(
-                InquiryMessage.createUserMessage(room.getId(), request.content()));
-        List<InquiryMessageImage> images = saveImages(message.getId(), request.imageUrls());
+                InquiryMessage.createUserMessage(room.getId(), messageContent.content()));
+        List<InquiryMessageImage> images = saveImages(message.getId(), messageContent.imageUrls());
+        confirmImages(room, messageContent.imageUrls());
 
         applicationEventPublisher.publishEvent(
                 new InquiryMessageSentEvent(message.getContent(), room.getAssigneeId()));
 
-        return InquiryMessageResponse.ofUserMessage(message, images);
+        return new WrittenUserMessage(message, images);
     }
 
     @Transactional
@@ -58,7 +67,8 @@ public class InquiryMessageService {
     ) {
         InquiryRoom room = inquiryRoomService.getOwnedRoom(roomId, requester);
 
-        List<InquiryMessageWithAdmin> messages = inquiryMessageRepository.findMessagesByCursor(roomId, cursor, size + 1);
+        List<InquiryMessageWithAdmin> messages = inquiryMessageRepository.findMessagesByCursor(roomId, cursor,
+                size + 1);
         boolean hasNext = messages.size() > size;
         List<InquiryMessageWithAdmin> pageMessages = hasNext ? messages.subList(0, size) : messages;
 
@@ -84,15 +94,6 @@ public class InquiryMessageService {
         message.delete(LocalDateTime.now(clock));
     }
 
-    private void validateContentOrImages(SendInquiryMessageRequest request) {
-        boolean hasContent = request.content() != null && !request.content().isEmpty();
-        boolean hasImages = !CollectionUtils.isEmpty(request.imageUrls());
-        if (!hasContent && !hasImages) {
-            throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)
-                    .addContext("reason", "content_or_images_required");
-        }
-    }
-
     private InquiryMessage getMessageInRoom(Long roomId, Long messageId) {
         InquiryMessage message = inquiryMessageRepository.findById(messageId)
                 .orElseThrow(() -> new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND)
@@ -113,6 +114,13 @@ public class InquiryMessageService {
         }
     }
 
+    private void confirmImages(InquiryRoom room, List<String> imageUrls) {
+        if (CollectionUtils.isEmpty(imageUrls)) {
+            return;
+        }
+        inquiryImageService.confirmImages(room, imageUrls);
+    }
+
     private List<InquiryMessageImage> saveImages(Long messageId, List<String> imageUrls) {
         if (CollectionUtils.isEmpty(imageUrls)) {
             return List.of();
@@ -123,5 +131,8 @@ public class InquiryMessageService {
             images.add(inquiryMessageImageRepository.save(new InquiryMessageImage(messageId, imageUrls.get(i), i)));
         }
         return images;
+    }
+
+    public record WrittenUserMessage(InquiryMessage message, List<InquiryMessageImage> images) {
     }
 }

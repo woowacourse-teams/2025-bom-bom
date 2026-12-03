@@ -68,7 +68,6 @@ jobs:
       - self-hosted
       - email
     env:
-      MAIL_SERVER_INTERNAL_API_KEY: ${{ secrets.MAIL_SERVER_INTERNAL_API_KEY }}
       # 커밋 SHA 태그로 배포한다. 이전 배포 실행의 Deploy 작업을 다시 실행하면 그 버전으로 되돌아간다.
       EMAIL_IMAGE_TAG: ${{ github.sha }}
     defaults:

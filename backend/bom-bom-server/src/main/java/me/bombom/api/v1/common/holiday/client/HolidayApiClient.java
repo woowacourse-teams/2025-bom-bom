@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.Year;
+import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import lombok.extern.slf4j.Slf4j;
+import java.util.Locale;
 import me.bombom.api.v1.common.holiday.domain.Holiday;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -16,12 +16,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
-@Slf4j
 @Component
 public class HolidayApiClient {
 
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final int NUM_OF_ROWS = 100;
+    private static final DateTimeFormatter MONTH_FORMATTER = DateTimeFormatter.ofPattern("MM", Locale.ROOT);
     private static final String SUCCESS_CODE = "00";
 
     private final RestClient restClient;
@@ -43,11 +43,13 @@ public class HolidayApiClient {
         this.objectMapper = objectMapper;
     }
 
-    public List<Holiday> getHolidays(Year year) {
+    public List<Holiday> getMonthlyHolidays(YearMonth month) {
         String response = restClient.get()
                 .uri(UriComponentsBuilder.fromUriString(url)
                         .queryParam("serviceKey", "{serviceKey}")
-                        .queryParam("solYear", year.getValue())
+                        .queryParam("solYear", month.getYear())
+                        .queryParam("solMonth", month.format(MONTH_FORMATTER))
+                        .queryParam("pageNo", 1)
                         .queryParam("numOfRows", NUM_OF_ROWS)
                         .queryParam("_type", "json")
                         .encode()
@@ -56,10 +58,10 @@ public class HolidayApiClient {
                 .retrieve()
                 .body(String.class);
 
-        return parse(response, year);
+        return parse(response, month);
     }
 
-    private List<Holiday> parse(String response, Year year) {
+    private List<Holiday> parse(String response, YearMonth month) {
         JsonNode root = readTree(response).path("response");
         if (!SUCCESS_CODE.equals(root.path("header").path("resultCode").asText())) {
             throw new IllegalStateException("공휴일 API 응답 오류: " + response);
@@ -74,12 +76,15 @@ public class HolidayApiClient {
         List<Holiday> holidays = new ArrayList<>();
         for (JsonNode item : items) {
             String flag = item.path("isHoliday").asText();
+            LocalDate date = LocalDate.parse(item.path("locdate").asText(), DateTimeFormatter.BASIC_ISO_DATE);
+            if (!YearMonth.from(date).equals(month)) {
+                throw new IllegalStateException("공휴일 API 응답에 조회 월을 벗어난 날짜가 있습니다: " + date);
+            }
             if ("N".equals(flag)) {
                 continue;
             }
-            LocalDate date = LocalDate.parse(item.path("locdate").asText(), DateTimeFormatter.BASIC_ISO_DATE);
             String name = item.path("dateName").asText("");
-            if (!"Y".equals(flag) || date.getYear() != year.getValue() || name.isBlank()) {
+            if (!"Y".equals(flag) || name.isBlank()) {
                 throw new IllegalStateException("공휴일 API 항목이 올바르지 않습니다.");
             }
             holidays.add(Holiday.builder()

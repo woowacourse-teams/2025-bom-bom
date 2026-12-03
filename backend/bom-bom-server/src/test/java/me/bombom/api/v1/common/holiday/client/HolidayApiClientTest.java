@@ -12,8 +12,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.Year;
+import java.time.YearMonth;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import me.bombom.api.v1.common.holiday.domain.Holiday;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,12 +50,12 @@ class HolidayApiClientTest {
                 "body":{"items":{"item":[
                   {"dateKind":"01","dateName":"삼일절","isHoliday":"Y","locdate":20260301,"seq":1},
                   {"dateKind":"01","dateName":"대체공휴일(삼일절)","isHoliday":"Y","locdate":20260302,"seq":1},
-                  {"dateKind":"01","dateName":"식목일","isHoliday":"N","locdate":20260405,"seq":1}
+                  {"dateKind":"01","dateName":"식목일","isHoliday":"N","locdate":20260305,"seq":1}
                 ]},"numOfRows":100,"pageNo":1,"totalCount":3}}}
                 """);
 
         // when
-        List<Holiday> holidays = holidayApiClient.getHolidays(Year.of(2026));
+        List<Holiday> holidays = holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 3));
 
         // then
         assertThat(holidays)
@@ -76,7 +77,7 @@ class HolidayApiClientTest {
                 """);
 
         // when
-        List<Holiday> holidays = holidayApiClient.getHolidays(Year.of(2026));
+        List<Holiday> holidays = holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 7));
 
         // then
         assertThat(holidays)
@@ -93,7 +94,7 @@ class HolidayApiClientTest {
                 """);
 
         // when
-        List<Holiday> holidays = holidayApiClient.getHolidays(Year.of(2027));
+        List<Holiday> holidays = holidayApiClient.getMonthlyHolidays(YearMonth.of(2027, 1));
 
         // then
         assertThat(holidays).isEmpty();
@@ -107,7 +108,7 @@ class HolidayApiClientTest {
                 """);
 
         // when & then
-        assertThatThrownBy(() -> holidayApiClient.getHolidays(Year.of(2026)))
+        assertThatThrownBy(() -> holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("SERVICE_KEY_IS_NOT_REGISTERED_ERROR");
     }
@@ -118,9 +119,38 @@ class HolidayApiClientTest {
                 {"response":{"header":{"resultCode":"00"},"body":{"totalCount":1,"items":""}}}
                 """);
 
-        assertThatThrownBy(() -> holidayApiClient.getHolidays(Year.of(2026)))
+        assertThatThrownBy(() -> holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 1)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("건수");
+    }
+
+    @Test
+    void 조회할_연도와_두_자리_월을_전달한다() {
+        List<String> queries = new CopyOnWriteArrayList<>();
+        server.createContext("/getRestDeInfo", exchange -> {
+            queries.add(exchange.getRequestURI().getQuery());
+            sendResponse(exchange, """
+                    {"response":{"header":{"resultCode":"00"},"body":{"totalCount":0,"items":""}}}
+                    """);
+        });
+
+        assertThat(holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 9))).isEmpty();
+        assertThat(queries).containsExactly(
+                "serviceKey=service-key&solYear=2026&solMonth=09&pageNo=1&numOfRows=100&_type=json"
+        );
+    }
+
+    @Test
+    void 조회한_월을_벗어난_날짜가_있으면_응답을_거부한다() {
+        respond("""
+                {"response":{"header":{"resultCode":"00"},"body":{"totalCount":1,"items":{"item":
+                  {"dateName":"성탄절","isHoliday":"Y","locdate":20261225}
+                }}}}
+                """);
+
+        assertThatThrownBy(() -> holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 11)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("조회 월을 벗어난");
     }
 
     private void respond(String body) {

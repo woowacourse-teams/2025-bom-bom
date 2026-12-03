@@ -27,6 +27,7 @@ public enum ErrorDetail {
     MULTIPART_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "M014", "업로드 가능한 파일 크기를 초과했습니다."),
     IMAGE_UPLOAD_RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "M015", "이미지 업로드 횟수 제한을 초과했습니다. 잠시 후 다시 시도해주세요."),
     LITERACY_QUIZ_START_RATE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "M016", "문해력 평가 시작 횟수 제한을 초과했습니다. 잠시 후 다시 시도해주세요."),
+    INVALID_INQUIRY_IMAGE(HttpStatus.BAD_REQUEST, "M017", "유효하지 않은 이미지입니다. 이미지를 다시 업로드해주세요."),
 
     /*
      * J : 인증

@@ -2,9 +2,13 @@ name: pull requset - dev
 
 on:
   pull_request:
-    types: [ opened, edited, synchronize ]
+    types: [ opened, synchronize ]
     branches:
       - server-dev
+    paths:
+      - 'backend/bom-bom-server/**'
+      - '.gitmodules'
+      - '.github/workflows/dev-pull-request.yml'
 
 jobs:
   dev-test:

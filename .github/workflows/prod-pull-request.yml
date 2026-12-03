@@ -2,9 +2,13 @@ name: pull requset - prod
 
 on:
   pull_request:
-    types: [ opened, edited, synchronize ]
+    types: [ opened, synchronize ]
     branches:
       - main
+    paths:
+      - 'backend/bom-bom-server/**'
+      - '.gitmodules'
+      - '.github/workflows/prod-pull-request.yml'
 
 jobs:
   prod-test:

@@ -26,7 +26,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Tag(name = "LiteracyQuiz", description = "제1회 봄봄 문해력 평가 API. claim 외에는 로그인 없이 쓴다.")
 public interface LiteracyQuizControllerApi {
 
-    @Operation(summary = "시작 화면 요약 조회", description = "참여자 수와 닉네임을 등록한 1등을 반환합니다. 1등이 없으면 topRanker는 null입니다.")
+    @Operation(
+            summary = "시작 화면 요약 조회",
+            description = "참여자 수(participantCount: 첫 도전을 제출한 사람), 시작한 사람 수(challengerCount: 제출 여부와 "
+                    + "관계없이 한 번이라도 시작한 사람), 닉네임을 등록한 1등을 반환합니다. 시작 화면의 응시 인원은 "
+                    + "challengerCount를 씁니다. 1등이 없으면 topRanker는 null입니다. 값은 최대 15초 늦을 수 있습니다."
+    )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공")
     })

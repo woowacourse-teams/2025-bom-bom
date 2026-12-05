@@ -65,16 +65,37 @@ class LiteracyQuizControllerTest {
     // 요약
 
     @Test
-    void 요약은_순위_대상_제출_수와_닉네임을_등록한_1등을_반환한다() {
+    void 요약은_순위_대상_제출_수와_시작한_사람_수와_닉네임을_등록한_1등을_반환한다() {
         useFreshClock();
 
         given(null).get(BASE_PATH + "/summary")
                 .then()
                 .statusCode(200)
                 .body("participantCount", equalTo(5))
+                .body("challengerCount", equalTo(6))
                 .body("topRanker.nickname", equalTo("출근길독서왕"))
                 .body("topRanker.correctCount", equalTo(5))
                 .body("topRanker.elapsedSeconds", equalTo(172));
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 처음_온_방문자가_시작만_해도_시작한_사람_수에_들고_다시_시작한_시도는_세지_않는다() {
+        given(null).body(startBody("visitor-challenger")).post(BASE_PATH + "/attempts")
+                .then()
+                .statusCode(201)
+                .body("ranked", equalTo(true));
+        given(null).body(startBody("visitor-challenger")).post(BASE_PATH + "/attempts")
+                .then()
+                .statusCode(201)
+                .body("ranked", equalTo(false));
+        useFreshClock();
+
+        given(null).get(BASE_PATH + "/summary")
+                .then()
+                .statusCode(200)
+                .body("participantCount", equalTo(5))
+                .body("challengerCount", equalTo(7));
     }
 
     // 시작
@@ -547,13 +568,14 @@ class LiteracyQuizControllerTest {
 
     @Test
     @AdditionalAcceptanceDataSet(HIDDEN_DATA_SET)
-    void 숨긴_기록은_참여자_수와_1등과_랭킹과_다른_사람_순위에서_빠진다() {
+    void 숨긴_기록은_참여자_수와_시작한_사람_수와_1등과_랭킹과_다른_사람_순위에서_빠진다() {
         useFreshClock();
 
         given(null).get(BASE_PATH + "/summary")
                 .then()
                 .statusCode(200)
                 .body("participantCount", equalTo(5))
+                .body("challengerCount", equalTo(6))
                 .body("topRanker.nickname", equalTo("출근길독서왕"));
         given(null).queryParam("attemptCode", "NONAMEAA").get(BASE_PATH + "/ranking")
                 .then()

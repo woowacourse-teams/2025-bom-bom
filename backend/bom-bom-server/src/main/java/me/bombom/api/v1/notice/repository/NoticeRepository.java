@@ -13,6 +13,8 @@ public interface NoticeRepository extends JpaRepository<Notice, Long> {
 
     Page<Notice> findAllByVisibility(NoticeVisibility visibility, Pageable pageable);
 
+    Optional<Notice> findByIdAndVisibility(Long id, NoticeVisibility visibility);
+
     @Query("""
             select n
             from NoticeRepresentative r

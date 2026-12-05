@@ -11,6 +11,7 @@ import org.springframework.data.web.SortDefault;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,5 +43,14 @@ public class NoticeController implements NoticeControllerApi {
         return noticeService.getRepresentativeNotice(NewsletterLanguage.fromRequest(language).orElse(null))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @Override
+    @GetMapping("/{noticeId}")
+    public NoticeResponse getNotice(
+            @PathVariable Long noticeId,
+            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "ko") String language
+    ) {
+        return noticeService.getNotice(noticeId, NewsletterLanguage.fromRequest(language).orElse(null));
     }
 }

@@ -63,7 +63,11 @@ public class LiteracyQuizService {
                     .findFirst()
                     .map(LiteracyQuizRecordResponse::from)
                     .orElse(null);
-            return new LiteracyQuizSummaryResponse(countParticipants(), topRanker);
+            return new LiteracyQuizSummaryResponse(
+                    countParticipants(),
+                    literacyQuizAttemptRepository.countByRankedTrueAndHiddenFalse(),
+                    topRanker
+            );
         });
     }
 

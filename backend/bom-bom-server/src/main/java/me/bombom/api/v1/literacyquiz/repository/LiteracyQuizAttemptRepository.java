@@ -33,6 +33,8 @@ public interface LiteracyQuizAttemptRepository extends JpaRepository<LiteracyQui
 
     long countByRankedTrueAndHiddenFalseAndSubmittedAtIsNotNull();
 
+    long countByRankedTrueAndHiddenFalse();
+
     @Query("""
             SELECT a FROM LiteracyQuizAttempt a
             WHERE a.ranked = true AND a.hidden = false AND a.nickname IS NOT NULL

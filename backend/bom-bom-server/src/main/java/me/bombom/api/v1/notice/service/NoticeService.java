@@ -1,10 +1,14 @@
 package me.bombom.api.v1.notice.service;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.exception.CIllegalArgumentException;
+import me.bombom.api.v1.common.exception.ErrorContextKeys;
+import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.newsletter.domain.NewsletterLanguage;
 import me.bombom.api.v1.notice.domain.Notice;
 import me.bombom.api.v1.notice.domain.NoticeTranslation;
@@ -33,11 +37,22 @@ public class NoticeService {
 
     public Optional<NoticeResponse> getRepresentativeNotice(NewsletterLanguage language) {
         return noticeRepository.findRepresentativeByVisibility(NoticeVisibility.PUBLIC)
-                .map(notice -> NoticeResponse.from(notice,
-                        findTranslations(java.util.List.of(notice), language).get(notice.getId())));
+                .map(notice -> NoticeResponse.from(notice, findTranslation(notice, language)));
     }
 
-    private Map<Long, NoticeTranslation> findTranslations(java.util.List<Notice> notices, NewsletterLanguage language) {
+    public NoticeResponse getNotice(Long noticeId, NewsletterLanguage language) {
+        Notice notice = noticeRepository.findByIdAndVisibility(noticeId, NoticeVisibility.PUBLIC)
+                .orElseThrow(() -> new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND)
+                        .addContext("noticeId", noticeId)
+                        .addContext(ErrorContextKeys.ENTITY_TYPE, "Notice"));
+        return NoticeResponse.from(notice, findTranslation(notice, language));
+    }
+
+    private NoticeTranslation findTranslation(Notice notice, NewsletterLanguage language) {
+        return findTranslations(List.of(notice), language).get(notice.getId());
+    }
+
+    private Map<Long, NoticeTranslation> findTranslations(List<Notice> notices, NewsletterLanguage language) {
         if (language == null || notices.isEmpty()) {
             return Map.of();
         }

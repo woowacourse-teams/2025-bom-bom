@@ -7,12 +7,13 @@ import me.bombom.api.v1.notice.service.NoticeService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.web.SortDefault;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -30,7 +31,7 @@ public class NoticeController implements NoticeControllerApi {
                     @SortDefault(sort = "createdAt", direction = Sort.Direction.DESC),
                     @SortDefault(sort = "id", direction = Sort.Direction.ASC)
             }) Pageable pageable,
-            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "ko") String language
+            @RequestParam(required = false, defaultValue = "ko") String language
     ) {
         return noticeService.getNotices(pageable, NewsletterLanguage.fromRequest(language).orElse(null));
     }
@@ -38,7 +39,7 @@ public class NoticeController implements NoticeControllerApi {
     @Override
     @GetMapping("/representative")
     public ResponseEntity<NoticeResponse> getRepresentativeNotice(
-            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "ko") String language
+            @RequestParam(required = false, defaultValue = "ko") String language
     ) {
         return noticeService.getRepresentativeNotice(NewsletterLanguage.fromRequest(language).orElse(null))
                 .map(ResponseEntity::ok)
@@ -49,7 +50,7 @@ public class NoticeController implements NoticeControllerApi {
     @GetMapping("/{noticeId}")
     public NoticeResponse getNotice(
             @PathVariable Long noticeId,
-            @org.springframework.web.bind.annotation.RequestParam(required = false, defaultValue = "ko") String language
+            @RequestParam(required = false, defaultValue = "ko") String language
     ) {
         return noticeService.getNotice(noticeId, NewsletterLanguage.fromRequest(language).orElse(null));
     }

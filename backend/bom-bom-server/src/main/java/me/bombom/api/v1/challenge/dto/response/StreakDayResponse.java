@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.List;
 import me.bombom.api.v1.challenge.domain.ChallengeDailyResult;
 
+@Schema(name = "ChallengeStreakDayResponse")
 public record StreakDayResponse(
 
         @Schema(requiredMode = RequiredMode.REQUIRED)

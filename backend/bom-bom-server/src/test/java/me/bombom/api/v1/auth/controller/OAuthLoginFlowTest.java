@@ -324,16 +324,17 @@ class OAuthLoginFlowTest {
         assertThat(query.getFirst("name")).isNotBlank();
     }
 
-    @Test
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "EN", "En"})
     @ResetsAcceptanceData
-    void 가입할_때_언어를_보내면_회원_언어로_저장하고_회원_조회로_내려준다() {
-        Response signup = requestSignupWithRealApple("signup-language-en-code", Map.of("language", "EN"))
+    void 가입할_때_보낸_언어는_대소문자_구분_없이_저장하고_회원_조회로_소문자를_내려준다(String language) {
+        Response signup = requestSignupWithRealApple("signup-language-en-code", Map.of("language", language))
                 .then().statusCode(201).extract().response();
 
         assertThat(memberLanguage("apple@bombom.news")).isEqualTo("EN");
-        String language = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
+        String responseLanguage = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
                 .then().statusCode(200).extract().jsonPath().getString("language");
-        assertThat(language).isEqualTo("EN");
+        assertThat(responseLanguage).isEqualTo("en");
     }
 
     @Test
@@ -346,7 +347,7 @@ class OAuthLoginFlowTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"JA", "en", ""})
+    @ValueSource(strings = {"JA", "ko-KR", ""})
     void 지원하지_않는_언어로_가입하면_400을_반환하고_회원을_만들지_않는다(String language) {
         requestSignupWithRealApple("signup-language-invalid-code", Map.of("language", language))
                 .then().statusCode(400);

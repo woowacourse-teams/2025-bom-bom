@@ -28,7 +28,7 @@ public record MemberSignupRequest(
 
         Gender gender,
 
-        @Schema(description = "서비스 언어. 보내지 않으면 KO로 가입한다.", allowableValues = {"KO", "EN"})
+        @Schema(description = "서비스 언어. 대소문자를 구분하지 않으며, 보내지 않으면 ko로 가입한다.", allowableValues = {"ko", "en"})
         Language language,
 
         @Schema(description = "비회원으로 문해력 평가를 푼 브라우저의 방문자 식별값. 없으면 보내지 않는다.")

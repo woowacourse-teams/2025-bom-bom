@@ -59,7 +59,7 @@ class MemberControllerTest {
                 .then().statusCode(200)
                 .extract().jsonPath().getString("language");
 
-        assertThat(language).isEqualTo("KO");
+        assertThat(language).isEqualTo("ko");
     }
 
     @Test

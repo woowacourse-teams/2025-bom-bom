@@ -26,7 +26,7 @@ public record MemberInfoResponse(
 
         LocalDate birthDate,
 
-        @Schema(description = "회원에게 저장된 서비스 언어", allowableValues = {"KO", "EN"})
+        @Schema(description = "회원에게 저장된 서비스 언어", allowableValues = {"ko", "en"})
         @NotNull
         Language language
 ) {

@@ -64,7 +64,7 @@ public class Member extends BaseEntity implements Serializable {
 
     @Column(nullable = false, length = 10)
     @Enumerated(EnumType.STRING)
-    private Language language = Language.KO;
+    private Language preferredLocale = Language.KO;
 
     @Column(nullable = false, columnDefinition = "BIGINT")
     private Long roleId = 1L;
@@ -79,7 +79,7 @@ public class Member extends BaseEntity implements Serializable {
             String profileImageUrl,
             LocalDate birthDate,
             @NonNull Gender gender,
-            Language language,
+            Language preferredLocale,
             @NonNull Long roleId
     ) {
         this.id = id;
@@ -90,8 +90,8 @@ public class Member extends BaseEntity implements Serializable {
         this.profileImageUrl = profileImageUrl;
         this.birthDate = birthDate;
         this.gender = gender;
-        if (language != null) {
-            this.language = language;
+        if (preferredLocale != null) {
+            this.preferredLocale = preferredLocale;
         }
         this.roleId = roleId;
     }

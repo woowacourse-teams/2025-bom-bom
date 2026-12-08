@@ -53,7 +53,7 @@ public class MemberService {
                 .profileImageUrl(pendingMember.getProfileUrl())
                 .nickname(signupRequest.nickname().strip())
                 .gender(signupRequest.gender())
-                .language(signupRequest.preferredLocale())
+                .preferredLocale(signupRequest.preferredLocale())
                 .roleId(MEMBER_ROLE_ID)
                 .birthDate(signupRequest.birthDate())
                 .build();

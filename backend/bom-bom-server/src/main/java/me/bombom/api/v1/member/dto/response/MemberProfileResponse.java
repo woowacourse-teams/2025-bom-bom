@@ -31,7 +31,7 @@ public record MemberProfileResponse(
                 .email(member.getEmail())
                 .nickname(member.getNickname())
                 .profileImageUrl(member.getProfileImageUrl())
-                .preferredLocale(member.getLanguage())
+                .preferredLocale(member.getPreferredLocale())
                 .build();
     }
 }

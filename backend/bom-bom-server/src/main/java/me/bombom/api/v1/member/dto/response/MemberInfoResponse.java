@@ -39,7 +39,7 @@ public record MemberInfoResponse(
                 .profileImageUrl(member.getProfileImageUrl())
                 .gender(member.getGender())
                 .birthDate(member.getBirthDate())
-                .preferredLocale(member.getLanguage())
+                .preferredLocale(member.getPreferredLocale())
                 .build();
     }
 }

@@ -331,7 +331,7 @@ class OAuthLoginFlowTest {
         Response signup = requestSignupWithRealApple("signup-language-en-code", Map.of("preferredLocale", language))
                 .then().statusCode(201).extract().response();
 
-        assertThat(memberLanguage("apple@bombom.news")).isEqualTo("EN");
+        assertThat(memberPreferredLocale("apple@bombom.news")).isEqualTo("EN");
         String responseLanguage = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
                 .then().statusCode(200).extract().jsonPath().getString("preferredLocale");
         assertThat(responseLanguage).isEqualTo("en");
@@ -356,7 +356,7 @@ class OAuthLoginFlowTest {
         requestSignupWithRealApple("signup-language-default-code", Map.of())
                 .then().statusCode(201);
 
-        assertThat(memberLanguage("apple@bombom.news")).isEqualTo("KO");
+        assertThat(memberPreferredLocale("apple@bombom.news")).isEqualTo("KO");
     }
 
     @ParameterizedTest
@@ -394,8 +394,8 @@ class OAuthLoginFlowTest {
                 .post("/api/v1/auth/signup");
     }
 
-    private String memberLanguage(String email) {
-        return jdbcTemplate.queryForObject("SELECT language FROM member WHERE email = ?", String.class, email);
+    private String memberPreferredLocale(String email) {
+        return jdbcTemplate.queryForObject("SELECT preferred_locale FROM member WHERE email = ?", String.class, email);
     }
 
     private int memberCount(String email) {

@@ -20,10 +20,7 @@ services:
       MAILDIR_INPROGRESSREQUEUEINTERVALMS: 600000
       # 같은 회원에게 같은 Message-ID 메일이 다시 오면 저장하지 않는다. received_mail 테이블(메인 서버 V39.1.5)이 없으면 앱이 알아서 끈다.
       MAIL_DEDUP_ENABLED: "true"
-      MAIL_SERVER_INTERNAL_API_KEY: ${MAIL_SERVER_INTERNAL_API_KEY:?MAIL_SERVER_INTERNAL_API_KEY is required}
     volumes:
       - /home/ec2-user/Maildir:/maildir
       - /home/ec2-user/bombom-email/logs:/logs 
     user: "1000:1000"
-    ports:
-      - "8080:8080"

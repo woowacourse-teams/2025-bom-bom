@@ -1,7 +1,6 @@
 package news.bombomemail.article.util;
 
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
@@ -17,19 +16,17 @@ public class UnsubscribeUrlExtractor {
 
     private static final Pattern INNER_TAG_PATTERN = Pattern.compile("<[^>]+>");
 
-    private final AtomicReference<Pattern> urlPattern = new AtomicReference<>();
-    private final AtomicReference<Pattern> textPattern = new AtomicReference<>();
-    private final AtomicReference<Pattern> adjacentTextPattern = new AtomicReference<>();
+    private record Patterns(Pattern url, Pattern text, Pattern adjacentText) {
+    }
+
+    private volatile Patterns patterns;
 
     public void reload(List<String> urlKeywords, List<String> textKeywords) {
-        urlPattern.set(Pattern.compile(buildUrlRegex(urlKeywords), Pattern.CASE_INSENSITIVE));
         String textKeywordGroup = String.join("|", textKeywords);
-        textPattern.set(Pattern.compile("^[\\[(\\s]*(" + textKeywordGroup + ")", Pattern.CASE_INSENSITIVE));
-        adjacentTextPattern.set(
-                Pattern.compile(
-                        "(?:" + textKeywordGroup + ")\\s*<a\\s[^>]*href=\"([^\"]+)\"",
-                        Pattern.CASE_INSENSITIVE
-                )
+        patterns = new Patterns(
+                Pattern.compile(buildUrlRegex(urlKeywords), Pattern.CASE_INSENSITIVE),
+                Pattern.compile("^[\\[(\\s]*(" + textKeywordGroup + ")", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("(?:" + textKeywordGroup + ")\\s*<a\\s[^>]*href=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE)
         );
     }
 
@@ -38,7 +35,8 @@ public class UnsubscribeUrlExtractor {
             return null;
         }
 
-        Matcher urlMatcher = urlPattern.get().matcher(articleContents);
+        Patterns current = patterns;
+        Matcher urlMatcher = current.url().matcher(articleContents);
         if (urlMatcher.find()) {
             return urlMatcher.group(1);
         }
@@ -51,12 +49,12 @@ public class UnsubscribeUrlExtractor {
                 continue;
             }
             String text = INNER_TAG_PATTERN.matcher(anchorBody).replaceAll("").strip();
-            if (textPattern.get().matcher(text).find()) {
+            if (current.text().matcher(text).find()) {
                 return href;
             }
         }
 
-        Matcher adjacentMatcher = adjacentTextPattern.get().matcher(articleContents);
+        Matcher adjacentMatcher = current.adjacentText().matcher(articleContents);
         if (adjacentMatcher.find()) {
             return adjacentMatcher.group(1);
         }

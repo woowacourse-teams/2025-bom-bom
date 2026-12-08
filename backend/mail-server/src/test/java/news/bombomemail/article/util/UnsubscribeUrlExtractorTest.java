@@ -1,8 +1,10 @@
 package news.bombomemail.article.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.regex.PatternSyntaxException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +18,15 @@ class UnsubscribeUrlExtractorTest {
         extractor.reload(List.of("unsubscribe"), List.of(
                 "unsubscribe", "unsubscription", "수신\\s*거부", "구독\\s*취소", "구독\\s*해지"
         ));
+    }
+
+    @Test
+    void 새_정규식이_잘못되면_기존_URL_패턴을_유지한다() {
+        assertThatThrownBy(() -> extractor.reload(List.of("cancel"), List.of("[")))
+                .isInstanceOf(PatternSyntaxException.class);
+
+        String html = "<a href=\"https://example.com/unsubscribe\">manage</a>";
+        assertThat(extractor.extract(html)).isEqualTo("https://example.com/unsubscribe");
     }
 
     @Test

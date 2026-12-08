@@ -52,6 +52,17 @@ class MemberControllerTest {
     }
 
     @Test
+    void 회원_조회_시_저장된_언어를_함께_반환한다() {
+        String language = RestAssured.given()
+                .header(MEMBER_ID, MEMBER_ID_VALUE)
+                .when().get("/api/v1/members/me")
+                .then().statusCode(200)
+                .extract().jsonPath().getString("language");
+
+        assertThat(language).isEqualTo("KO");
+    }
+
+    @Test
     void 허용된_Origin의_CSRF_헤더_사전_요청은_통과한다() {
         RestAssured.given().header("Origin", "http://localhost:3000")
                 .header("Access-Control-Request-Method", "PATCH")

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import lombok.Builder;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.enums.Gender;
+import me.bombom.api.v1.member.enums.Language;
 
 @Builder
 public record MemberInfoResponse(
@@ -23,7 +24,11 @@ public record MemberInfoResponse(
 
         Gender gender,
 
-        LocalDate birthDate
+        LocalDate birthDate,
+
+        @Schema(description = "회원에게 저장된 서비스 언어", allowableValues = {"KO", "EN"})
+        @NotNull
+        Language language
 ) {
 
     public static MemberInfoResponse from(Member member) {
@@ -34,6 +39,7 @@ public record MemberInfoResponse(
                 .profileImageUrl(member.getProfileImageUrl())
                 .gender(member.getGender())
                 .birthDate(member.getBirthDate())
+                .language(member.getLanguage())
                 .build();
     }
 }

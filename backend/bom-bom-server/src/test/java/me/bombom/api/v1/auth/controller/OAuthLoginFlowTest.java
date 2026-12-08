@@ -326,11 +326,14 @@ class OAuthLoginFlowTest {
 
     @Test
     @ResetsAcceptanceData
-    void 가입할_때_언어를_보내면_회원_언어로_저장한다() {
-        requestSignupWithRealApple("signup-language-en-code", Map.of("language", "EN"))
-                .then().statusCode(201);
+    void 가입할_때_언어를_보내면_회원_언어로_저장하고_회원_조회로_내려준다() {
+        Response signup = requestSignupWithRealApple("signup-language-en-code", Map.of("language", "EN"))
+                .then().statusCode(201).extract().response();
 
         assertThat(memberLanguage("apple@bombom.news")).isEqualTo("EN");
+        String language = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
+                .then().statusCode(200).extract().jsonPath().getString("language");
+        assertThat(language).isEqualTo("EN");
     }
 
     @Test

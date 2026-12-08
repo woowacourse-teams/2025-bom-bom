@@ -4,9 +4,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import lombok.Builder;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.enums.Gender;
-import me.bombom.api.v1.member.enums.Language;
 
 @Builder
 public record MemberInfoResponse(

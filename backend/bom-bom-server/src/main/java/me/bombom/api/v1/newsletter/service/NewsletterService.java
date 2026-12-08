@@ -4,11 +4,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.newsletter.domain.Newsletter;
-import me.bombom.api.v1.newsletter.domain.NewsletterLanguage;
 import me.bombom.api.v1.newsletter.dto.CategoryResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
@@ -27,7 +27,7 @@ public class NewsletterService {
     private final NewsletterRepository newsletterRepository;
     private final Clock clock;
 
-    public NewslettersResponse getNewsletters(Long memberId, boolean includeSuspended, Long categoryId, NewsletterLanguage language) {
+    public NewslettersResponse getNewsletters(Long memberId, boolean includeSuspended, Long categoryId, Language language) {
         LocalDate suspendedHiddenThresholdDate = getSuspendedHiddenThresholdDate();
         List<NewsletterResponse> allNewsletters = newsletterRepository.findNewslettersInfo(
                 memberId,
@@ -43,8 +43,8 @@ public class NewsletterService {
         return NewslettersResponse.of(categories, newsletters);
     }
 
-    public NewsletterWithDetailResponse getNewsletterWithDetail(Long newsletterId, Long memberId, NewsletterLanguage language) {
-        return newsletterRepository.findNewsletterWithDetailById(newsletterId, memberId, language == null ? null : language.code())
+    public NewsletterWithDetailResponse getNewsletterWithDetail(Long newsletterId, Long memberId, Language language) {
+        return newsletterRepository.findNewsletterWithDetailById(newsletterId, memberId, language == Language.KO ? null : language.code())
                 .orElseThrow(() -> new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND)
                         .addContext(ErrorContextKeys.ENTITY_TYPE, "newsletter")
                         .addContext(ErrorContextKeys.NEWSLETTER_ID, newsletterId));

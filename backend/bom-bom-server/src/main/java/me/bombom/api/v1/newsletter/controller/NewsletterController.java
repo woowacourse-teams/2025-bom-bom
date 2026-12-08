@@ -2,8 +2,8 @@ package me.bombom.api.v1.newsletter.controller;
 
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.resolver.LoginMember;
-import me.bombom.api.v1.newsletter.domain.NewsletterLanguage;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
 import me.bombom.api.v1.newsletter.dto.NewslettersResponse;
 import me.bombom.api.v1.newsletter.service.NewsletterService;
@@ -32,7 +32,7 @@ public class NewsletterController implements NewsletterControllerApi {
                 memberId,
                 includeSuspended,
                 categoryId,
-                NewsletterLanguage.fromRequest(language).orElse(null)
+                Language.fromQuery(language)
         );
     }
 
@@ -46,7 +46,7 @@ public class NewsletterController implements NewsletterControllerApi {
         return newsletterService.getNewsletterWithDetail(
                 id,
                 memberId,
-                NewsletterLanguage.fromRequest(language).orElse(null)
+                Language.fromQuery(language)
         );
     }
 }

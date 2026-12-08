@@ -18,8 +18,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import me.bombom.api.v1.common.BaseEntity;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.member.enums.Gender;
-import me.bombom.api.v1.member.enums.Language;
 
 @Entity
 @Getter

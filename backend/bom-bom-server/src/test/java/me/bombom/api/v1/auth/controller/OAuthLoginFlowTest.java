@@ -324,27 +324,65 @@ class OAuthLoginFlowTest {
         assertThat(query.getFirst("name")).isNotBlank();
     }
 
+    @Test
+    @ResetsAcceptanceData
+    void 가입할_때_언어를_보내면_회원_언어로_저장한다() {
+        requestSignupWithRealApple("signup-language-en-code", Map.of("language", "EN"))
+                .then().statusCode(201);
+
+        assertThat(memberLanguage("apple@bombom.news")).isEqualTo("EN");
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 가입할_때_언어를_보내지_않으면_한국어로_저장한다() {
+        requestSignupWithRealApple("signup-language-default-code", Map.of())
+                .then().statusCode(201);
+
+        assertThat(memberLanguage("apple@bombom.news")).isEqualTo("KO");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"JA", "en", ""})
+    void 지원하지_않는_언어로_가입하면_400을_반환하고_회원을_만들지_않는다(String language) {
+        requestSignupWithRealApple("signup-language-invalid-code", Map.of("language", language))
+                .then().statusCode(400);
+
+        assertThat(memberCount("apple@bombom.news")).isZero();
+    }
+
     private void useRealAppleLogin() {
         appleService.delegateWebLoginTo(realAppleService);
         successHandler.delegateTo(realSuccessHandler);
     }
 
     private Response signupWithRealApple(String code, String literacyVisitorId) {
+        return requestSignupWithRealApple(code, Map.of("literacyVisitorId", literacyVisitorId))
+                .then().statusCode(201).extract().response();
+    }
+
+    private Response requestSignupWithRealApple(String code, Map<String, String> extraBody) {
         useRealAppleLogin();
         String userJson = "{\"email\":\"apple@bombom.news\",\"name\":{\"firstName\":\"동준\",\"lastName\":\"최\"}}";
         Response login = realAppleCallback(code, userJson);
         signupQuery(login);
         Response csrf = RestAssured.given().cookies(login.getCookies()).get("/api/v1/auth/csrf")
                 .then().statusCode(200).extract().response();
-        Map<String, String> body = Map.of(
-                "email", "apple@bombom.news",
-                "nickname", "최동준",
-                "literacyVisitorId", literacyVisitorId
-        );
+        Map<String, String> body = new HashMap<>(extraBody);
+        body.put("email", "apple@bombom.news");
+        body.put("nickname", "최동준");
         return RestAssured.given().cookies(login.getCookies())
                 .header("X-CSRF-TOKEN", csrf.jsonPath().getString("token"))
                 .contentType(ContentType.JSON).body(body)
-                .post("/api/v1/auth/signup").then().statusCode(201).extract().response();
+                .post("/api/v1/auth/signup");
+    }
+
+    private String memberLanguage(String email) {
+        return jdbcTemplate.queryForObject("SELECT language FROM member WHERE email = ?", String.class, email);
+    }
+
+    private int memberCount(String email) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM member WHERE email = ?", Integer.class, email);
     }
 
     private Long literacyAttemptMemberId(String attemptCode) {

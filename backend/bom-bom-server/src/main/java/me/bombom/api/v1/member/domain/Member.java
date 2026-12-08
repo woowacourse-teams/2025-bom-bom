@@ -19,6 +19,7 @@ import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import me.bombom.api.v1.common.BaseEntity;
 import me.bombom.api.v1.member.enums.Gender;
+import me.bombom.api.v1.member.enums.Language;
 
 @Entity
 @Getter
@@ -61,6 +62,10 @@ public class Member extends BaseEntity implements Serializable {
     @Enumerated(EnumType.STRING)
     private Gender gender;
 
+    @Column(nullable = false, length = 10)
+    @Enumerated(EnumType.STRING)
+    private Language language = Language.KO;
+
     @Column(nullable = false, columnDefinition = "BIGINT")
     private Long roleId = 1L;
 
@@ -74,6 +79,7 @@ public class Member extends BaseEntity implements Serializable {
             String profileImageUrl,
             LocalDate birthDate,
             @NonNull Gender gender,
+            Language language,
             @NonNull Long roleId
     ) {
         this.id = id;
@@ -84,6 +90,9 @@ public class Member extends BaseEntity implements Serializable {
         this.profileImageUrl = profileImageUrl;
         this.birthDate = birthDate;
         this.gender = gender;
+        if (language != null) {
+            this.language = language;
+        }
         this.roleId = roleId;
     }
 

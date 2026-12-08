@@ -27,7 +27,12 @@ public class NewsletterService {
     private final NewsletterRepository newsletterRepository;
     private final Clock clock;
 
-    public NewslettersResponse getNewsletters(Long memberId, boolean includeSuspended, Long categoryId, Language language) {
+    public NewslettersResponse getNewsletters(
+            Long memberId,
+            boolean includeSuspended,
+            Long categoryId,
+            Language language
+    ) {
         LocalDate suspendedHiddenThresholdDate = getSuspendedHiddenThresholdDate();
         List<NewsletterResponse> allNewsletters = newsletterRepository.findNewslettersInfo(
                 memberId,

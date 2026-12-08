@@ -118,8 +118,7 @@ class SubscribeServiceTest {
                 Subscribe.builder().memberId(member.getId()).newsletterId(untranslated.getId()).build()));
         jdbcTemplate.update("INSERT INTO newsletter_translation (newsletter_id, language, name) VALUES (?, ?, ?)",
                 translated.getId(), "en", "English name");
-        List<SubscribedNewsletterResponse> result = subscribeService.getSubscribedNewsletters(member,
-                Language.EN);
+        List<SubscribedNewsletterResponse> result = subscribeService.getSubscribedNewsletters(member, Language.EN);
 
         assertThat(result).extracting("name").contains("English name", "기본 이름");
         assertThat(result).extracting("description").contains("한국어 설명");

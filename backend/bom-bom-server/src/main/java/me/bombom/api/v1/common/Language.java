@@ -28,7 +28,7 @@ public enum Language {
     @JsonCreator
     public static Language from(String value) {
         return findByCode(value == null ? null : value.toLowerCase(Locale.ROOT))
-                .orElseThrow(() -> new IllegalArgumentException("지원하지 않는 언어입니다: " + value));
+                .orElseThrow(() -> new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE));
     }
 
     public static Language fromQuery(String code) {

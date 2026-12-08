@@ -328,13 +328,26 @@ class OAuthLoginFlowTest {
     @ValueSource(strings = {"en", "EN", "En"})
     @ResetsAcceptanceData
     void 가입할_때_보낸_언어는_대소문자_구분_없이_저장하고_회원_조회로_소문자를_내려준다(String language) {
-        Response signup = requestSignupWithRealApple("signup-language-en-code", Map.of("language", language))
+        Response signup = requestSignupWithRealApple("signup-language-en-code", Map.of("preferredLocale", language))
                 .then().statusCode(201).extract().response();
 
         assertThat(memberLanguage("apple@bombom.news")).isEqualTo("EN");
         String responseLanguage = RestAssured.given().cookies(signup.getCookies()).get("/api/v1/members/me")
-                .then().statusCode(200).extract().jsonPath().getString("language");
+                .then().statusCode(200).extract().jsonPath().getString("preferredLocale");
         assertThat(responseLanguage).isEqualTo("en");
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 영어로_가입한_뒤_다시_로그인해도_프로필_조회에서_영어를_유지한다() {
+        requestSignupWithRealApple("signup-language-relogin-code", Map.of("preferredLocale", "en"))
+                .then().statusCode(201);
+
+        Response again = realAppleCallback("signup-language-returning-code", null);
+        assertThat(URI.create(again.header("Location")).getPath()).isEqualTo("/");
+        String language = RestAssured.given().cookies(again.getCookies()).get("/api/v1/members/me/profile")
+                .then().statusCode(200).extract().jsonPath().getString("preferredLocale");
+        assertThat(language).isEqualTo("en");
     }
 
     @Test
@@ -349,7 +362,7 @@ class OAuthLoginFlowTest {
     @ParameterizedTest
     @ValueSource(strings = {"JA", "ko-KR", ""})
     void 지원하지_않는_언어로_가입하면_400을_반환하고_회원을_만들지_않는다(String language) {
-        requestSignupWithRealApple("signup-language-invalid-code", Map.of("language", language))
+        requestSignupWithRealApple("signup-language-invalid-code", Map.of("preferredLocale", language))
                 .then().statusCode(400);
 
         assertThat(memberCount("apple@bombom.news")).isZero();

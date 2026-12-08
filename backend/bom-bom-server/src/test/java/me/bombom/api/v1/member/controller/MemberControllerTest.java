@@ -57,7 +57,7 @@ class MemberControllerTest {
                 .header(MEMBER_ID, MEMBER_ID_VALUE)
                 .when().get("/api/v1/members/me")
                 .then().statusCode(200)
-                .extract().jsonPath().getString("language");
+                .extract().jsonPath().getString("preferredLocale");
 
         assertThat(language).isEqualTo("ko");
     }
@@ -114,7 +114,10 @@ class MemberControllerTest {
     void 회원_프로필을_조회한다() {
         Map<String, Object> result = getMember("/api/v1/members/me/profile");
 
-        assertThat(result.get("nickname")).isEqualTo("인수테스트회원");
+        assertSoftly(softly -> {
+            softly.assertThat(result.get("nickname")).isEqualTo("인수테스트회원");
+            softly.assertThat(result.get("preferredLocale")).isEqualTo("ko");
+        });
     }
 
     @Test

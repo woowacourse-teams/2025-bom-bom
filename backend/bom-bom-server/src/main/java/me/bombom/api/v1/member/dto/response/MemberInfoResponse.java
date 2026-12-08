@@ -28,7 +28,7 @@ public record MemberInfoResponse(
 
         @Schema(description = "회원에게 저장된 서비스 언어", allowableValues = {"ko", "en"})
         @NotNull
-        Language language
+        Language preferredLocale
 ) {
 
     public static MemberInfoResponse from(Member member) {
@@ -39,7 +39,7 @@ public record MemberInfoResponse(
                 .profileImageUrl(member.getProfileImageUrl())
                 .gender(member.getGender())
                 .birthDate(member.getBirthDate())
-                .language(member.getLanguage())
+                .preferredLocale(member.getLanguage())
                 .build();
     }
 }

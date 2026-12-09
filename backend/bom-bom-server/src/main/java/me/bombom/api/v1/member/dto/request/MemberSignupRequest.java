@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.member.enums.Gender;
 import me.bombom.api.v1.member.util.UserInfoValidator;
 import org.hibernate.validator.constraints.Length;
@@ -27,6 +28,9 @@ public record MemberSignupRequest(
 
         Gender gender,
 
+        @Schema(description = "서비스 언어. 대소문자를 구분하지 않으며, 보내지 않으면 ko로 가입한다.", allowableValues = {"ko", "en"})
+        Language preferredLocale,
+
         @Schema(description = "비회원으로 문해력 평가를 푼 브라우저의 방문자 식별값. 없으면 보내지 않는다.")
         @Size(max = 64)
         String literacyVisitorId
@@ -34,6 +38,9 @@ public record MemberSignupRequest(
         public MemberSignupRequest {
                 if (gender == null) {
                         gender = Gender.NONE;
+                }
+                if (preferredLocale == null) {
+                        preferredLocale = Language.KO;
                 }
         }
 }

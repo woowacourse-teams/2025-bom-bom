@@ -3,12 +3,10 @@
     <!-- 공통 프로퍼티 -->
     <property name="LOG_PATH" value="${LOG_PATH:-./logs}"/>
 
-    <!-- 콘솔: DEBUG 이상 -->
+    <!-- 콘솔: INFO 이상 -->
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
-        <filter class="ch.qos.logback.classic.filter.LevelFilter">
-            <level>DEBUG</level>
-            <onMatch>ACCEPT</onMatch>
-            <onMismatch>NEUTRAL</onMismatch>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>INFO</level>
         </filter>
         <encoder>
             <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
@@ -59,8 +57,8 @@
         <discardingThreshold>0</discardingThreshold>
     </appender>
 
-    <!-- Root는 DEBUG, Appender별 필터가 실제 출력 레벨을 조정 -->
-    <root level="DEBUG">
+    <!-- Root는 INFO: Hibernate SQL AST 등 라이브러리 DEBUG 로그를 만들지 않음 -->
+    <root level="INFO">
         <appender-ref ref="STDOUT"/>
         <appender-ref ref="ASYNC_ALL_JSON"/>
     </root>

@@ -36,7 +36,7 @@ public class UnsubscribePatternReloadService {
     }
 
     public void reload() {
-        Map<String, String> patterns = unsubscribePatternRepository.findAll().stream()
+        Map<String, String> patterns = unsubscribePatternRepository.findByPatternKeyIn(List.of(URL_KEYS, TEXT_KEY)).stream()
                 .collect(Collectors.toMap(UnsubscribePattern::getPatternKey, UnsubscribePattern::getPatternValue));
 
         List<String> urlKeywords = parseKeywords(patterns.get(URL_KEYS));

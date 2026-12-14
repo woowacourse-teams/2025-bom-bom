@@ -1,5 +1,6 @@
 package news.bombomemail.subscribe.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import news.bombomemail.article.util.UnsubscribeUrlExtractor;
@@ -13,32 +14,34 @@ import org.springframework.test.context.ActiveProfiles;
 
 @DataJpaTest
 @ActiveProfiles("test")
-@Import({UnsubscribeUrlExtractor.class, UnsubscribePatternReloadService.class})
+@Import({UnsubscribeUrlExtractor.class, UnsubscribePatternReloadService.class, UnsubscribePatternReloadScheduler.class})
 class UnsubscribePatternReloaderTest {
 
     @Autowired
     UnsubscribePatternRepository repository;
 
     @Autowired
-    UnsubscribePatternReloadService reloadService;
+    UnsubscribePatternReloadScheduler scheduler;
 
     @Autowired
     UnsubscribeUrlExtractor extractor;
 
     @Test
-    void DB_패턴으로_reload후에_새_패턴으로_추출한다() {
+    void 스케줄러가_DB에서_새_패턴을_읽으면_링크_추출에_반영된다() {
         // given
+        String textLink = "<a href=\"https://example.com/settings\">알림종료</a>";
+        assertThat(extractor.extract(textLink)).isNull();
         repository.save(UnsubscribePattern.builder()
                 .patternKey("parse.url-keywords")
                 .patternValue("cancel,optout")
                 .build());
         repository.save(UnsubscribePattern.builder()
                 .patternKey("parse.text-keywords")
-                .patternValue("cancel,취소,해지")
+                .patternValue("cancel,알림종료,해지")
                 .build());
 
         // when
-        reloadService.reload();
+        scheduler.reload();
 
         // then
         assertSoftly(softly -> {
@@ -46,8 +49,8 @@ class UnsubscribePatternReloaderTest {
                     .isEqualTo("https://example.com/cancel?id=123");
             softly.assertThat(extractor.extract("<a href=\"https://example.com/optout?id=123\">manage</a>"))
                     .isEqualTo("https://example.com/optout?id=123");
-            softly.assertThat(extractor.extract("<a href=\"https://example.com/cancel\">취소</a>"))
-                    .isEqualTo("https://example.com/cancel");
+            softly.assertThat(extractor.extract(textLink))
+                    .isEqualTo("https://example.com/settings");
             softly.assertThat(extractor.extract("<a href=\"https://example.com/unsubscribe\">unsubscribe</a>"))
                     .isNull();
         });
@@ -56,7 +59,7 @@ class UnsubscribePatternReloaderTest {
     @Test
     void DB가_비어있으면_기본값으로_추출한다() {
         // when
-        reloadService.reload();
+        scheduler.reload();
 
         // then
         assertSoftly(softly -> {

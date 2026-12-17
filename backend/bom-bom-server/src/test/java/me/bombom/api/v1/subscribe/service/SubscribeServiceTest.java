@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import me.bombom.api.v1.TestFixture;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.RetryableException;
 import me.bombom.api.v1.common.exception.UnauthorizedException;
@@ -26,9 +27,9 @@ import me.bombom.api.v1.subscribe.exception.AutoUnsubscribeFailedException;
 import me.bombom.api.v1.subscribe.repository.NewsletterSubscriptionCountRepository;
 import me.bombom.api.v1.subscribe.repository.SubscribeRepository;
 import me.bombom.api.v1.subscribe.repository.UnsubscribeRetryRepository;
+import me.bombom.support.integration.IntegrationTest;
 import me.bombom.support.notification.FakeDiscordWebhookNotifier;
 import me.bombom.support.subscribe.FakeUnsubscribeAgent;
-import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -89,7 +90,7 @@ class SubscribeServiceTest {
         ));
 
         // when
-        List<SubscribedNewsletterResponse> result = subscribeService.getSubscribedNewsletters(member, null);
+        List<SubscribedNewsletterResponse> result = subscribeService.getSubscribedNewsletters(member, Language.KO);
 
         // then
         assertThat(result).hasSize(2)
@@ -117,8 +118,7 @@ class SubscribeServiceTest {
                 Subscribe.builder().memberId(member.getId()).newsletterId(untranslated.getId()).build()));
         jdbcTemplate.update("INSERT INTO newsletter_translation (newsletter_id, language, name) VALUES (?, ?, ?)",
                 translated.getId(), "en", "English name");
-        List<SubscribedNewsletterResponse> result = subscribeService.getSubscribedNewsletters(member,
-                me.bombom.api.v1.newsletter.domain.NewsletterLanguage.EN);
+        List<SubscribedNewsletterResponse> result = subscribeService.getSubscribedNewsletters(member, Language.EN);
 
         assertThat(result).extracting("name").contains("English name", "기본 이름");
         assertThat(result).extracting("description").contains("한국어 설명");

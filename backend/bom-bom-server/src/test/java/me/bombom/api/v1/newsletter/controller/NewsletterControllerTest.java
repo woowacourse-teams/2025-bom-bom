@@ -16,7 +16,7 @@ import me.bombom.support.acceptance.AcceptanceTestHeaders;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @AcceptanceTest("acceptance/newsletter/get-newsletters.json")
@@ -61,10 +61,15 @@ class NewsletterControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/newsletters", "/api/v1/newsletters/1"})
-    void 지원하지_않는_언어로_조회하면_400을_반환한다(String path) {
+    @CsvSource({
+            "/api/v1/newsletters, ja",
+            "/api/v1/newsletters/1, ja",
+            "/api/v1/newsletters, EN",
+            "/api/v1/newsletters/1, EN"
+    })
+    void 지원하지_않는_언어_코드로_조회하면_400을_반환한다(String path, String language) {
         RestAssured.given()
-                .queryParam("language", "ja")
+                .queryParam("language", language)
                 .when()
                 .get(path)
                 .then()

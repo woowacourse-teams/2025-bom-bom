@@ -1,11 +1,15 @@
 package me.bombom.api.v1.notice.service;
 
-import java.util.Optional;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import me.bombom.api.v1.newsletter.domain.NewsletterLanguage;
+import me.bombom.api.v1.common.Language;
+import me.bombom.api.v1.common.exception.CIllegalArgumentException;
+import me.bombom.api.v1.common.exception.ErrorContextKeys;
+import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.notice.domain.Notice;
 import me.bombom.api.v1.notice.domain.NoticeTranslation;
 import me.bombom.api.v1.notice.domain.NoticeVisibility;
@@ -25,20 +29,31 @@ public class NoticeService {
     private final NoticeRepository noticeRepository;
     private final NoticeTranslationRepository noticeTranslationRepository;
 
-    public Page<NoticeResponse> getNotices(Pageable pageable, NewsletterLanguage language) {
+    public Page<NoticeResponse> getNotices(Pageable pageable, Language language) {
         Page<Notice> notices = noticeRepository.findAllByVisibility(NoticeVisibility.PUBLIC, pageable);
         Map<Long, NoticeTranslation> translations = findTranslations(notices.getContent(), language);
         return notices.map(notice -> NoticeResponse.from(notice, translations.get(notice.getId())));
     }
 
-    public Optional<NoticeResponse> getRepresentativeNotice(NewsletterLanguage language) {
+    public Optional<NoticeResponse> getRepresentativeNotice(Language language) {
         return noticeRepository.findRepresentativeByVisibility(NoticeVisibility.PUBLIC)
-                .map(notice -> NoticeResponse.from(notice,
-                        findTranslations(java.util.List.of(notice), language).get(notice.getId())));
+                .map(notice -> NoticeResponse.from(notice, findTranslation(notice, language)));
     }
 
-    private Map<Long, NoticeTranslation> findTranslations(java.util.List<Notice> notices, NewsletterLanguage language) {
-        if (language == null || notices.isEmpty()) {
+    public NoticeResponse getNotice(Long noticeId, Language language) {
+        Notice notice = noticeRepository.findByIdAndVisibility(noticeId, NoticeVisibility.PUBLIC)
+                .orElseThrow(() -> new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND)
+                        .addContext("noticeId", noticeId)
+                        .addContext(ErrorContextKeys.ENTITY_TYPE, "Notice"));
+        return NoticeResponse.from(notice, findTranslation(notice, language));
+    }
+
+    private NoticeTranslation findTranslation(Notice notice, Language language) {
+        return findTranslations(List.of(notice), language).get(notice.getId());
+    }
+
+    private Map<Long, NoticeTranslation> findTranslations(List<Notice> notices, Language language) {
+        if (language == Language.KO || notices.isEmpty()) {
             return Map.of();
         }
         return noticeTranslationRepository.findAllByNoticeIdInAndLanguage(

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDate;
 import lombok.Builder;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.enums.Gender;
 
@@ -23,7 +24,11 @@ public record MemberInfoResponse(
 
         Gender gender,
 
-        LocalDate birthDate
+        LocalDate birthDate,
+
+        @Schema(description = "회원에게 저장된 서비스 언어", allowableValues = {"ko", "en"})
+        @NotNull
+        Language preferredLocale
 ) {
 
     public static MemberInfoResponse from(Member member) {
@@ -34,6 +39,7 @@ public record MemberInfoResponse(
                 .profileImageUrl(member.getProfileImageUrl())
                 .gender(member.getGender())
                 .birthDate(member.getBirthDate())
+                .preferredLocale(member.getPreferredLocale())
                 .build();
     }
 }

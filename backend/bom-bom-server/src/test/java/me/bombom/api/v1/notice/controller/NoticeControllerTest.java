@@ -7,6 +7,7 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import java.util.List;
 import java.util.Map;
+import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.support.acceptance.AcceptanceTest;
 import me.bombom.support.acceptance.AdditionalAcceptanceDataSet;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 class NoticeControllerTest {
 
     private static final int PRIVATE_NOTICE_ID = 4;
+    private static final int UNKNOWN_NOTICE_ID = 999;
 
     @Test
     void 공지_목록을_생성일_내림차순과_ID_오름차순으로_페이지네이션하여_조회한다() {
@@ -147,6 +149,69 @@ class NoticeControllerTest {
                 .get("/api/v1/notices/representative")
                 .then()
                 .statusCode(204);
+    }
+
+    @Test
+    void 공개_공지를_단건_조회한다() {
+        RestAssured.given()
+                .accept(ContentType.JSON)
+                .when()
+                .get("/api/v1/notices/{noticeId}", 3)
+                .then()
+                .statusCode(200)
+                .contentType(ContentType.JSON)
+                .body("noticeId", equalTo(3))
+                .body("categoryName", equalTo("공지"))
+                .body("title", equalTo("공지3"))
+                .body("content", equalTo("content"));
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/notice/partial-translation.json")
+    void 공지_단건_영어_번역이_비어_있는_필드만_원본으로_대체한다() {
+        RestAssured.given()
+                .queryParam("language", "en")
+                .when()
+                .get("/api/v1/notices/{noticeId}", 2)
+                .then()
+                .statusCode(200)
+                .body("title", equalTo("공지2"))
+                .body("content", equalTo("English content"));
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/notice/notice-translation.json")
+    void 공지_단건_영어_번역이_있으면_번역된_제목과_내용을_조회한다() {
+        RestAssured.given()
+                .queryParam("language", "en")
+                .when()
+                .get("/api/v1/notices/{noticeId}", 3)
+                .then()
+                .statusCode(200)
+                .body("title", equalTo("English title"))
+                .body("content", equalTo("English content"));
+    }
+
+    @Test
+    void 비공개_공지를_단건_조회하면_404를_반환한다() {
+        RestAssured.given()
+                .accept(ContentType.JSON)
+                .when()
+                .get("/api/v1/notices/{noticeId}", PRIVATE_NOTICE_ID)
+                .then()
+                .statusCode(404)
+                .body("code", equalTo(ErrorDetail.ENTITY_NOT_FOUND.getCode()));
+    }
+
+    @Test
+    void 존재하지_않는_공지를_단건_조회하면_404를_반환한다() {
+        RestAssured.given()
+                .accept(ContentType.JSON)
+                .when()
+                .get("/api/v1/notices/{noticeId}", UNKNOWN_NOTICE_ID)
+                .then()
+                .statusCode(404)
+                .body("code", equalTo(ErrorDetail.ENTITY_NOT_FOUND.getCode()));
     }
 
     @SuppressWarnings("unchecked")

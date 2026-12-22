@@ -2,11 +2,13 @@ package me.bombom.api.v1.common;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.event.MarkAsReadEvent;
+import me.bombom.api.v1.common.holiday.client.HolidayApiException;
 import me.bombom.api.v1.inquiry.dto.UnresolvedInquiryRoomCounts;
 import me.bombom.api.v1.member.service.MemberService;
 import me.bombom.api.v1.newsletter.domain.Newsletter;
@@ -14,6 +16,7 @@ import me.bombom.api.v1.newsletter.service.NewsletterService;
 import me.bombom.api.v1.subscribe.domain.Subscribe;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Component
@@ -103,6 +106,25 @@ public class DiscordWebhookNotifier {
                                 Map.of("name", "👤 멤버 ID", "value", String.valueOf(event.memberId()), "inline", true),
                                 Map.of("name", "📰 아티클 ID", "value", String.valueOf(event.articleId()), "inline", true),
                                 Map.of("name", "🕒 읽은 시각", "value", String.valueOf(event.readAt()))
+                        ),
+                        "timestamp", Instant.now().toString())));
+
+        webhookClient.post(operationErrorWebhookUrl, body);
+    }
+
+    public void sendHolidaySyncErrorNotification(YearMonth month, Exception exception) {
+        String reason = switch (exception) {
+            case HolidayApiException apiError -> apiError.getMessage();
+            case RestClientResponseException httpError -> "공휴일 API HTTP " + httpError.getStatusCode().value();
+            default -> "서버 로그 확인 (" + exception.getClass().getSimpleName() + ")";
+        };
+        Map<String, Object> body = Map.of("embeds", List.of(
+                Map.of("title", withEnvironmentPrefix("🚨 공휴일 동기화 실패"),
+                        "description", "기존 공휴일 데이터는 유지됐습니다.",
+                        "color", 0xE74C3C,
+                        "fields", List.of(
+                                Map.of("name", "📅 대상 월", "value", month.toString(), "inline", true),
+                                Map.of("name", "실패 사유", "value", reason, "inline", false)
                         ),
                         "timestamp", Instant.now().toString())));
 

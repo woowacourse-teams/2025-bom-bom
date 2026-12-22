@@ -2,7 +2,6 @@ package me.bombom.api.v1.common.holiday.scheduler;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.Year;
 import java.time.YearMonth;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +41,7 @@ public class HolidaySyncScheduler {
             holidaySyncService.syncMonthFrom(startDate);
         } catch (Exception e) {
             log.error("{} 공휴일 동기화에 실패했습니다.", YearMonth.from(startDate), e);
-            discordWebhookNotifier.sendHolidaySyncErrorNotification(Year.from(startDate), e);
+            discordWebhookNotifier.sendHolidaySyncErrorNotification(YearMonth.from(startDate), e);
         }
     }
 }

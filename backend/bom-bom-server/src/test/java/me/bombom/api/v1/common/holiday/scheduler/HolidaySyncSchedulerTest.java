@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Year;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import me.bombom.api.v1.common.DiscordWebhookNotifier;
 import me.bombom.api.v1.common.holiday.service.HolidaySyncService;
@@ -53,7 +53,7 @@ class HolidaySyncSchedulerTest {
 
         schedulerAt("2026-12-31T00:00:00Z").syncHolidays();
 
-        verify(notifier).sendHolidaySyncErrorNotification(Year.of(2026), failure);
+        verify(notifier).sendHolidaySyncErrorNotification(YearMonth.of(2026, 12), failure);
         verify(holidaySyncService).syncMonthFrom(LocalDate.of(2027, 1, 1));
     }
 

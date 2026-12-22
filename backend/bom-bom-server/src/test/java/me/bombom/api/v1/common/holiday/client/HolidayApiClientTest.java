@@ -110,7 +110,18 @@ class HolidayApiClientTest {
         // when & then
         assertThatThrownBy(() -> holidayApiClient.getMonthlyHolidays(YearMonth.of(2026, 1)))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("SERVICE_KEY_IS_NOT_REGISTERED_ERROR");
+                .hasMessage("등록되지 않은 인증키 (API 코드 30)");
+    }
+
+    @Test
+    void 만료된_인증키는_원문_없이_오류_코드와_사유를_전달한다() {
+        respond("""
+                {"response":{"header":{"resultCode":"31","resultMsg":"sensitive response detail"}}}
+                """);
+
+        assertThatThrownBy(() -> holidayApiClient.getMonthlyHolidays(YearMonth.of(2027, 1)))
+                .isInstanceOf(HolidayApiException.class)
+                .hasMessage("인증키 사용 기간 만료 (API 코드 31)");
     }
 
     @Test

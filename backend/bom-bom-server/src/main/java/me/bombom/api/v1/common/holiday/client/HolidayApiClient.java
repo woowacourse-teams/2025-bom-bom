@@ -64,7 +64,7 @@ public class HolidayApiClient {
     private List<Holiday> parse(String response, YearMonth month) {
         JsonNode root = readTree(response).path("response");
         if (!SUCCESS_CODE.equals(root.path("header").path("resultCode").asText())) {
-            throw new IllegalStateException("공휴일 API 응답 오류: " + response);
+            throw new HolidayApiException(root.path("header").path("resultCode").asText());
         }
 
         JsonNode body = root.path("body");
@@ -118,7 +118,7 @@ public class HolidayApiClient {
         try {
             return objectMapper.readTree(response);
         } catch (Exception e) {
-            throw new IllegalStateException("공휴일 API 응답을 파싱할 수 없습니다: " + response, e);
+            throw new IllegalStateException("공휴일 API 응답을 파싱할 수 없습니다.", e);
         }
     }
 }

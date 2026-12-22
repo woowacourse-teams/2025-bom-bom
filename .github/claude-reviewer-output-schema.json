@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "리뷰 결론을 1~2문장으로 적는다."
+    },
+    "checked": {
+      "type": "array",
+      "description": "확인한 근거(읽은 파일, 검색한 심볼과 결과)와 확인하지 못한 영역을 한 항목에 한 문장씩 적는다.",
+      "items": { "type": "string" }
+    },
+    "goals": {
+      "type": "array",
+      "description": "목표 달성 리뷰어만 채운다. PR이 밝힌 목표별 달성 여부.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "goal": { "type": "string" },
+          "result": { "type": "string", "enum": ["met", "unmet", "unclear"] },
+          "note": { "type": "string", "description": "판단 근거. 파일:라인을 적는다." }
+        },
+        "required": ["goal", "result", "note"]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "description": "문제를 한 줄로 요약한다." },
+          "body": { "type": "string", "description": "무엇이 왜 문제인지 1~3문장." },
+          "file": { "type": "string", "description": "저장소 루트 기준 상대 경로." },
+          "line_start": { "type": "integer", "minimum": 1 },
+          "line_end": { "type": "integer", "minimum": 1 },
+          "condition": { "type": "string", "description": "문제가 발생하는 조건 한 문장." },
+          "impact": { "type": "string", "description": "사용자·운영 영향 한 문장." },
+          "evidence": {
+            "type": "array",
+            "description": "근거 위치와 짧은 설명. 예: web/src/foo.ts:12 — queryKey에 id가 없음",
+            "items": { "type": "string" }
+          },
+          "suggestion": { "type": "array", "items": { "type": "string" } },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+        },
+        "required": ["title", "body", "file", "line_start", "line_end", "evidence", "confidence"]
+      }
+    }
+  },
+  "required": ["summary", "checked", "findings"]
+}

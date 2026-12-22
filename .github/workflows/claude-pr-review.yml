@@ -1,0 +1,324 @@
+name: Backend PR Review
+
+# 구조·목표 달성·영향 범위를 각각 검토하고,
+# 검증자가 프로젝트 맥락으로 걸러 publish-codex-review.sh로 게시한다.
+# 리뷰어 지침 원본: .ai/review/reviewers/
+# Claude가 도는 job은 읽기 권한만 갖고, 게시는 Claude가 없는 publish job이 한다.
+
+on:
+  pull_request:
+    paths: ['backend/**']
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+
+# 연속으로 push하면 이전 커밋의 리뷰를 취소하고 최신 커밋만 리뷰한다.
+# 리뷰와 관계없는 라벨 이벤트는 run마다 다른 group을 써서 진행 중인 리뷰를 취소하지 않게 한다.
+concurrency:
+  group: claude-pr-review-${{ github.event.pull_request.number }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'claude-review') && github.run_id || 'review' }}
+  cancel-in-progress: true
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number }}
+  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  prepare:
+    # draft가 아닌 PR이 열리거나 push될 때마다 자동으로 리뷰하고, claude-review 라벨을 달면 다시 리뷰한다.
+    # fork PR과 bot PR은 secret을 받을 수 없어 건너뛴다.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot' &&
+      (
+        (github.event.action != 'labeled' && github.event.pull_request.draft == false) ||
+        (github.event.action == 'labeled' && github.event.label.name == 'claude-review')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      has_diff: ${{ steps.context.outputs.has_diff }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build review context
+        id: context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CONTEXT_DIR="$RUNNER_TEMP/review-context"
+          mkdir -p "$CONTEXT_DIR"
+
+          # 리뷰 제외 파일. 원본은 .ai/review/REVIEW.md의 "리뷰 제외 파일"
+          EXCLUDES=(':(exclude,glob)backend/**/generated/**' ':(exclude,glob)backend/**/gradle-wrapper.jar')
+          git diff --find-renames --diff-filter=ACDMRTUXB "$BASE_SHA...$HEAD_SHA" -- backend/ "${EXCLUDES[@]}" \
+            > "$CONTEXT_DIR/diff.patch"
+          git diff --find-renames --diff-filter=ACDMRTUXB --name-status "$BASE_SHA...$HEAD_SHA" -- backend/ "${EXCLUDES[@]}" \
+            > "$CONTEXT_DIR/changed-files.txt"
+
+          gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title,body \
+            --jq '"# " + .title + "\n\n" + (.body // "")' > "$CONTEXT_DIR/pr.md"
+
+          # 이전 Claude 리뷰의 REVIEW_META. 재리뷰 때 지난 지적이 고쳐졌는지 확인하는 데 쓴다.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
+            | jq -s '
+                [ add[]
+                  | (.body // "")
+                  | capture("<!-- REVIEW_META\n(?<meta>[\\s\\S]*?)\n-->")?
+                  | .meta | fromjson?
+                  | select(.source == "claude") ]
+                | last // empty
+              ' > "$CONTEXT_DIR/previous-review.json"
+          [ -s "$CONTEXT_DIR/previous-review.json" ] || rm "$CONTEXT_DIR/previous-review.json"
+
+          # 이전 Claude 코드 줄 코멘트에 사람이 단 답글과 resolve 여부. 검증자가 반박이 합당한지 판단하는 데 쓴다.
+          gh api graphql --paginate --slurp \
+            -F owner="${GITHUB_REPOSITORY%/*}" -F repo="${GITHUB_REPOSITORY#*/}" -F number="$PR_NUMBER" \
+            -f query='
+              query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    reviewThreads(first: 100, after: $endCursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        isResolved
+                        path
+                        comments(first: 100) { nodes { author { login } body } }
+                      }
+                    }
+                  }
+                }
+              }' \
+            | jq '
+                [ .[].data.repository.pullRequest.reviewThreads.nodes[]
+                  | select(.comments.nodes[0].body | contains("<!-- CODEX_REVIEW_COMMENT -->"))
+                  | {
+                      title: ((.comments.nodes[0].body | capture("\\*\\*\\[[A-Za-z]+\\] (?<t>[^\\n]*?)\\*\\*")? | .t) // null),
+                      path,
+                      isResolved,
+                      replies: [ .comments.nodes[1:][]
+                        | select(.author.login != "github-actions")
+                        | { author: .author.login, body } ]
+                    }
+                  | select(.replies | length > 0) ]
+              ' > "$CONTEXT_DIR/previous-threads.json"
+          [ "$(jq length "$CONTEXT_DIR/previous-threads.json")" -gt 0 ] || rm "$CONTEXT_DIR/previous-threads.json"
+
+          if [ -s "$CONTEXT_DIR/diff.patch" ]; then
+            echo "has_diff=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_diff=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-context
+          path: ${{ runner.temp }}/review-context/
+
+  review:
+    needs: prepare
+    if: needs.prepare.outputs.has_diff == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        reviewer: [structure, goal, impact]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-context
+          path: ${{ runner.temp }}/review-context
+
+      - name: Build prompt
+        id: input
+        env:
+          REVIEWER: ${{ matrix.reviewer }}
+        run: |
+          CONTEXT_DIR="$RUNNER_TEMP/review-context"
+          {
+            echo 'prompt<<PROMPT_EOF'
+            cat .ai/review/reviewers/common.md
+            echo
+            cat ".ai/review/reviewers/$REVIEWER.md"
+            if [ "$REVIEWER" = structure ]; then cat .ai/review/CONVENTIONS.md; fi
+            echo
+            echo "리뷰 입력 디렉터리: $CONTEXT_DIR"
+            echo 'PROMPT_EOF'
+            # claude_args의 작은따옴표 인자 안에 넣으므로 설명문의 작은따옴표를 바꾼다.
+            echo "schema=$(jq -c --arg q "'" '(.. | strings) |= gsub($q; "’")' .github/claude-reviewer-output-schema.json)"
+          } >> "$GITHUB_OUTPUT"
+
+          # PR 본문은 목표 달성 리뷰어만 본다. 이전 리뷰 결과와 답글은 검증자만 본다.
+          [ "$REVIEWER" = goal ] || rm "$CONTEXT_DIR/pr.md"
+          rm -f "$CONTEXT_DIR/previous-review.json" "$CONTEXT_DIR/previous-threads.json"
+
+      - name: Hide project documents
+        # 구조 리뷰어에게 전달한 컨벤션 외의 저장소 지침이 프롬프트에 중복 적용되는 것을 막는다.
+        run: |
+          find . -path ./.git -prune -o \( -name CLAUDE.md -o -name AGENTS.md -o -name GEMINI.md \) -print0 \
+            | xargs -0 rm -f
+          rm -rf .ai .agents .claude docs .coderabbit.yaml
+
+      - name: Review
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.input.outputs.prompt }}
+          claude_args: |
+            --model sonnet
+            --max-turns 40
+            --add-dir ${{ runner.temp }}/review-context
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+            --json-schema '${{ steps.input.outputs.schema }}'
+
+      - name: Save result
+        env:
+          REVIEWER: ${{ matrix.reviewer }}
+          OUTPUT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-results"
+          if [ -n "$OUTPUT" ]; then
+            printf '%s' "$OUTPUT" | jq '.' > "$RUNNER_TEMP/review-results/$REVIEWER.json"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-result-${{ matrix.reviewer }}
+          path: ${{ runner.temp }}/review-results/
+
+  verify:
+    needs: [prepare, review]
+    # 일부 리뷰어가 실패해도 남은 결과로 검증한다.
+    if: ${{ !cancelled() && needs.prepare.outputs.has_diff == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-context
+          path: ${{ runner.temp }}/review-context
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: review-result-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/review-results
+
+      - name: Require reviewer results
+        # 리뷰어가 모두 실패하면 검증할 후보가 없어 "지적 없음"으로 게시될 수 있다.
+        # 여기서 실패시켜 publisher가 "결과가 만들어지지 않았다"를 게시한다.
+        run: |
+          if ! ls "$RUNNER_TEMP"/review-results/*.json >/dev/null 2>&1; then
+            echo "::error::리뷰어 결과가 하나도 없습니다."
+            exit 1
+          fi
+
+      - name: Build prompt
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-results"
+          {
+            echo 'prompt<<PROMPT_EOF'
+            cat .ai/review/reviewers/verifier.md
+            echo
+            echo "리뷰 입력 디렉터리: $RUNNER_TEMP/review-context"
+            echo "리뷰어 결과 디렉터리: $RUNNER_TEMP/review-results"
+            echo 'PROMPT_EOF'
+            echo "schema=$(jq -c --arg q "'" '(.. | strings) |= gsub($q; "’")' .github/codex-review-output-schema.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.input.outputs.prompt }}
+          claude_args: |
+            --model opus
+            --max-turns 60
+            --add-dir ${{ runner.temp }}/review-context
+            --add-dir ${{ runner.temp }}/review-results
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+            --json-schema '${{ steps.input.outputs.schema }}'
+
+      - name: Save result
+        env:
+          OUTPUT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-output"
+          if [ -n "$OUTPUT" ]; then
+            printf '%s' "$OUTPUT" | jq '.' > "$RUNNER_TEMP/review-output/review.json"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-output
+          path: ${{ runner.temp }}/review-output/
+
+  publish:
+    needs: [prepare, verify]
+    # 검증이 실패해도 publisher가 "결과가 만들어지지 않았다"는 코멘트를 남긴다.
+    if: ${{ !cancelled() && needs.prepare.outputs.has_diff == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASE_SHA }}
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: review-output
+          path: ${{ runner.temp }}/review-output
+
+      - name: Publish review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_JSON: ${{ runner.temp }}/review-output/review.json
+          OUTPUT_DIR: ${{ runner.temp }}
+          REPOSITORY: ${{ github.repository }}
+          REVIEWER: claude
+          # 자동 리뷰가 승인으로 집계되지 않게 한다.
+          ALLOW_APPROVE: 'false'
+        run: |
+          current=$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json headRefOid --jq .headRefOid)
+          if [ "$current" = "$HEAD_SHA" ]; then bash .github/scripts/publish-codex-review.sh; fi
+
+      - name: Remove rerun label
+        if: github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/claude-review" || true

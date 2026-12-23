@@ -124,84 +124,36 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.has_diff == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: read
-    strategy:
-      fail-fast: false
-      matrix:
-        reviewer: [structure, goal, impact]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.HEAD_SHA }}
-          fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - name: Review (structure)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/backend-reviewer
         with:
-          name: review-context
-          path: ${{ runner.temp }}/review-context
+          reviewer: structure
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
-      - name: Build prompt
-        id: input
-        env:
-          REVIEWER: ${{ matrix.reviewer }}
-        run: |
-          CONTEXT_DIR="$RUNNER_TEMP/review-context"
-          {
-            echo 'prompt<<PROMPT_EOF'
-            cat .ai/review/reviewers/common.md
-            echo
-            cat ".ai/review/reviewers/$REVIEWER.md"
-            if [ "$REVIEWER" = structure ]; then cat .ai/review/CONVENTIONS.md; fi
-            echo
-            echo "리뷰 입력 디렉터리: $CONTEXT_DIR"
-            echo 'PROMPT_EOF'
-            # claude_args의 작은따옴표 인자 안에 넣으므로 설명문의 작은따옴표를 바꾼다.
-            echo "schema=$(jq -c --arg q "'" '(.. | strings) |= gsub($q; "’")' .github/claude-reviewer-output-schema.json)"
-          } >> "$GITHUB_OUTPUT"
-
-          # PR 본문은 목표 달성 리뷰어만 본다. 이전 리뷰 결과와 답글은 검증자만 본다.
-          [ "$REVIEWER" = goal ] || rm "$CONTEXT_DIR/pr.md"
-          rm -f "$CONTEXT_DIR/previous-review.json" "$CONTEXT_DIR/previous-threads.json"
-
-      - name: Hide project documents
-        # 구조 리뷰어에게 전달한 컨벤션 외의 저장소 지침이 프롬프트에 중복 적용되는 것을 막는다.
-        run: |
-          find . -path ./.git -prune -o \( -name CLAUDE.md -o -name AGENTS.md -o -name GEMINI.md \) -print0 \
-            | xargs -0 rm -f
-          rm -rf .ai .agents .claude docs .coderabbit.yaml
-
-      - name: Review
-        id: claude
-        uses: anthropics/claude-code-action@v1
+      - name: Review (goal)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/backend-reviewer
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ github.token }}
-          prompt: ${{ steps.input.outputs.prompt }}
-          claude_args: |
-            --model sonnet
-            --max-turns 40
-            --add-dir ${{ runner.temp }}/review-context
-            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
-            --json-schema '${{ steps.input.outputs.schema }}'
+          reviewer: goal
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
-      - name: Save result
-        env:
-          REVIEWER: ${{ matrix.reviewer }}
-          OUTPUT: ${{ steps.claude.outputs.structured_output }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/review-results"
-          if [ -n "$OUTPUT" ]; then
-            printf '%s' "$OUTPUT" | jq '.' > "$RUNNER_TEMP/review-results/$REVIEWER.json"
-          fi
-
-      - uses: actions/upload-artifact@v4
+      - name: Review (impact)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/backend-reviewer
         with:
-          name: review-result-${{ matrix.reviewer }}
-          path: ${{ runner.temp }}/review-results/
+          reviewer: impact
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   verify:
     needs: [prepare, review]

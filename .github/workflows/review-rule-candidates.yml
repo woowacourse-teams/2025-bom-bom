@@ -102,5 +102,6 @@ jobs:
             git log -1 --format=%b FETCH_HEAD > "$RUNNER_TEMP/proposed-rules/body.md"
           fi
           gh pr create --draft --base "$BASE" --head "$branch" \
+            --reviewer Choidongjun0830,Ryan-Dia,seaniiio \
             --title "백엔드 리뷰 기준 후보 ($WEEK 주간)" \
             --body-file "$RUNNER_TEMP/proposed-rules/body.md"

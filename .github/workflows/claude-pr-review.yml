@@ -10,7 +10,7 @@ on:
     types: [edited]
   pull_request:
     paths: ['backend/**']
-    types: [opened, reopened, synchronize, ready_for_review, labeled]
+    types: [labeled]
 
 # 같은 PR의 요청은 순서대로 처리하고, 일반 댓글 수정은 독립된 그룹에서 건너뛴다.
 concurrency:
@@ -26,8 +26,7 @@ jobs:
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        github.event.pull_request.user.type != 'Bot' &&
-       ((github.event.action != 'labeled' && !github.event.pull_request.draft) ||
-        github.event.label.name == 'claude-review')) ||
+       github.event.label.name == 'claude-review') ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
        github.event.comment.user.login == 'github-actions[bot]' &&
        contains(github.event.changes.body.from, '<!-- backend-review-control -->') &&
@@ -47,7 +46,6 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
-          ACTION: ${{ github.event.action }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == issue_comment ]]; then
             access=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$GITHUB_ACTOR/permission" --jq .user.permissions.push)
@@ -55,16 +53,6 @@ jobs:
           fi
           pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
           jq -e --arg repo "$GITHUB_REPOSITORY" '.state == "open" and .head.repo.full_name == $repo and .user.type != "Bot"' <<< "$pr" >/dev/null || exit 0
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$ACTION" != labeled ]]; then
-            reviewed=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" |
-              jq 'any(.[][] | select(.user.login == "github-actions[bot]") |
-                .body | capture("<!-- REVIEW_META\n(?<meta>[\\s\\S]*?)\n-->")? |
-                .meta | fromjson?; .source == "claude")')
-            if [[ "$reviewed" == true ]]; then
-              echo "자동 리뷰 1회 완료. 수동 요청을 기다립니다." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          fi
           jq -r '"head=\(.head.sha)\nbase=\(.base.sha)"' <<< "$pr" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4

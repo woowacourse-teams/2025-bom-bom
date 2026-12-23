@@ -1,0 +1,83 @@
+name: Flyway version review
+
+# PR 코드를 실행하지 않고 GitHub API에서 파일 목록과 blob SHA만 읽는다.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: flyway-version-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            const current = context.payload.pull_request;
+            const dir = 'backend/bom-bom-server/src/main/resources/db/migration/';
+            const marker = '<!-- bombom-flyway-version-review -->';
+            const filesFor = async (pr) => {
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...repo, pull_number: pr.number, per_page: 100,
+              });
+              if (files.length >= 3000) throw new Error(`PR #${pr.number}의 전체 파일 목록을 확인할 수 없습니다.`);
+              return files;
+            };
+            function migration(path, sha) {
+              if (!path.startsWith(dir)) return;
+              const name = path.slice(dir.length);
+              const match = name.match(/^V(\d+(?:[._]\d+)*)__[^/]+\.sql$/);
+              if (!match) return;
+              const parts = match[1].split(/[._]/).map(part => BigInt(part).toString());
+              while (parts.length > 1 && parts.at(-1) === '0') parts.pop();
+              return {path, sha, version: parts.join('.'), display: match[1]};
+            }
+            function additions(files) {
+              return files.filter(f => ['added', 'renamed', 'copied'].includes(f.status))
+                .map(f => migration(f.filename, f.sha)).filter(Boolean);
+            }
+            const files = await filesFor(current);
+            const ours = additions(files);
+            const rows = new Set();
+            function compare(other, source) {
+              for (const item of ours) {
+                if (item.version !== other.version) continue;
+                if (item.path === other.path && item.sha === other.sha) continue;
+                const name = p => p.slice(dir.length).replace(/[^\p{L}\p{N}._-]/gu, '_');
+                rows.add(`| V${item.display} | \`${name(item.path)}\` | ${source} | \`${name(other.path)}\` |`);
+              }
+            }
+            if (ours.length) {
+              const removed = new Set(files.flatMap(f =>
+                f.status === 'renamed' ? [f.previous_filename] : f.status === 'removed' ? [f.filename] : []));
+              const {data: tree} = await github.rest.git.getTree({...repo, tree_sha: 'server-dev', recursive: '1'});
+              if (tree.truncated) throw new Error('server-dev의 전체 파일 목록을 확인할 수 없습니다.');
+              for (const file of tree.tree) {
+                if (file.type !== 'blob' || removed.has(file.path)) continue;
+                const item = migration(file.path, file.sha);
+                if (item) compare(item, '`server-dev`');
+              }
+              const open = await github.paginate(github.rest.pulls.list, {...repo, state: 'open', per_page: 100});
+              for (const pr of open) {
+                if (pr.number === current.number) continue;
+                for (const item of additions(await filesFor(pr))) compare(item, `[#${pr.number}](${pr.html_url})`);
+              }
+            }
+            const issue = {...repo, issue_number: current.number};
+            const comments = await github.paginate(github.rest.issues.listComments, {...issue, per_page: 100});
+            const previous = comments.find(c => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker));
+            if (!rows.size && !previous) return;
+            const body = [marker, '### Flyway 마이그레이션 버전 확인', '',
+              ...(rows.size ? ['같은 버전을 사용하는 파일이 있습니다. 머지 전에 버전을 조정해 주세요.', '',
+                '| 버전 | 이 PR의 파일 | 비교 대상 | 겹치는 파일 |', '|---|---|---|---|', ...[...rows].sort()]
+                : ['현재 PR 변경을 기준으로 이전에 발견한 버전 중복이 해소됐습니다.'])].join('\n');
+            if (!previous) await github.rest.issues.createComment({...issue, body});
+            else if (previous.body !== body) await github.rest.issues.updateComment({...repo, comment_id: previous.id, body});

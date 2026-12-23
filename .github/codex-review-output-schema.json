@@ -17,7 +17,8 @@
     },
     "review_points": {
       "type": "array",
-      "description": "PR 본문 '👀 Review Point'의 항목별 확인 결과. 항목이 없으면 생략한다.",
+      "minItems": 1,
+      "description": "PR 본문과 실제 변경 사항 일치 여부를 항상 포함하고 작성자가 요청한 Review Point별 결과를 추가한다.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -29,7 +30,7 @@
           "result": {
             "type": "string",
             "enum": ["ok", "issue", "unverified"],
-            "description": "ok: 이상 없음, issue: finding으로 지적함, unverified: 확인하지 못함"
+            "description": "ok: 이상 없음, issue: 본문 보완이 필요하거나 코드 문제를 지적함, unverified: 확인하지 못함"
           },
           "note": {
             "type": "string",
@@ -148,6 +149,7 @@
     "overall_correctness",
     "overall_explanation",
     "overall_confidence_score",
+    "review_points",
     "findings"
   ]
 }

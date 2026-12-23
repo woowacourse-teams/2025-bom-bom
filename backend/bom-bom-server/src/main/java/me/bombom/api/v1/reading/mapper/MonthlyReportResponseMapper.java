@@ -53,7 +53,7 @@ public class MonthlyReportResponseMapper {
             Map<Integer, Long> readCountsByDay
     ) {
         long readCount = readCountsByDay.getOrDefault(date.getDayOfMonth(), 0L);
-        boolean isReadDay = readCount >= 0;
+        boolean isReadDay = readCount > 0;
         return ReadingCalendarDayResponse.of(date, isReadDay, readCount);
     }
 

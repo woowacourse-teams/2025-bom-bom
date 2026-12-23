@@ -288,7 +288,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ea1ba2bd28f48f6088fe1860de0ea4920e3f4b31
+          ref: ${{ env.BASE_SHA }}
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4

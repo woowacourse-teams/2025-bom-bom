@@ -31,12 +31,14 @@ GitHub Actions의 자동 PR 리뷰(`.github/workflows/claude-pr-review.yml`)의 
 3. 같은 문제를 가리키는 후보는 하나로 합칩니다.
 4. 남은 지적에 REVIEW.md의 심각도 기준과 근거 기준을 적용합니다. Minor 개수 제한도 지킵니다.
    프로젝트 규칙 위반이면 해당 원본 절을 근거로 적습니다.
-5. `review_points`에 기본 항목인 `PR 본문과 실제 변경 사항 일치 여부`를 항상 한 번 포함합니다.
+5. 첫 리뷰에만 `review_points`에 `PR 본문과 실제 변경 사항 일치 여부`를 한 번 포함합니다.
+   `previous-review.json`이 있으면 본문 대조를 건너뛰고 작성자가 요청한 Review Point만 확인합니다.
+   다음은 첫 리뷰의 본문 대조 기준입니다.
    목표 달성 리뷰어의 판단을 최신 diff와 `pr.md`로 다시 확인합니다. 중요한 변경이 빠졌거나 설명이
    실제와 다르면 `issue`로 표시하고 `note`에 파일과 줄 번호, 본문에 보완할 문장을 적습니다.
    설명이 일치하면 `ok`, 근거가 부족하면 `unverified`로 표시합니다. 본문 설명 문제만으로
    코드 지적을 만들거나 `overall_correctness`를 `patch is incorrect`로 설정하지 않습니다.
-   작성자가 적은 Review Point도 각각 직접 확인해 같은 배열에 추가합니다. 이 과정에서 발견한
+   첫 리뷰와 재리뷰 모두 작성자가 적은 Review Point를 각각 직접 확인해 같은 배열에 추가합니다. 이 과정에서 발견한
    코드 문제는 지적으로 추가할 수 있습니다. 그 밖에는 새 지적을 만들지 않습니다.
 6. `previous-review.json`이 있으면 `open_issues`의 각 항목을 확인해 `previous_issues`에 적습니다.
    `id`, `severity`, `file`, `line`, `title`은 이전 값을 그대로 씁니다. `status`는 아래 순서로 정합니다.

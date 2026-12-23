@@ -45,6 +45,13 @@ runs:
           section common .ai/review/reviewers.md
           echo
           section "$REVIEWER" .ai/review/reviewers.md
+          if [ "$REVIEWER" = goal ]; then
+            if [ -s "$CONTEXT_DIR/previous-review.json" ]; then
+              echo '재리뷰에서는 PR 본문 자체의 누락이나 정확성을 다시 평가하지 않습니다.'
+            else
+              section description .ai/review/reviewers.md
+            fi
+          fi
           if [ "$REVIEWER" = structure ]; then section conventions .ai/review/REVIEW.md; fi
           echo
           echo "리뷰 입력 디렉터리: $CONTEXT_DIR"

@@ -18,7 +18,7 @@
     "review_points": {
       "type": "array",
       "minItems": 1,
-      "description": "PR 본문과 실제 변경 사항 일치 여부를 항상 포함하고 작성자가 요청한 Review Point별 결과를 추가한다.",
+      "description": "첫 리뷰에만 PR 본문과 실제 변경 사항 일치 여부를 포함한다. 작성자가 요청한 Review Point는 매번 확인한다.",
       "items": {
         "type": "object",
         "additionalProperties": false,

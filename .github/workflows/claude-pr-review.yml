@@ -99,6 +99,7 @@ jobs:
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
             | jq -s '
                 [ add[]
+                  | select(.user.login == "github-actions[bot]")
                   | (.body // "")
                   | capture("<!-- REVIEW_META\n(?<meta>[\\s\\S]*?)\n-->")?
                   | .meta | fromjson?
@@ -241,7 +242,13 @@ jobs:
             echo "리뷰 입력 디렉터리: $RUNNER_TEMP/review-context"
             echo "리뷰어 결과 디렉터리: $RUNNER_TEMP/review-results"
             echo 'PROMPT_EOF'
-            echo "schema=$(jq -c --arg q "'" '(.. | strings) |= gsub($q; "’")' .github/codex-review-output-schema.json)"
+            # 재리뷰에서는 작성자가 요청한 항목이 없으면 빈 배열을 허용합니다.
+            min_points=1
+            if [ -s "$RUNNER_TEMP/review-context/previous-review.json" ]; then min_points=0; fi
+            echo "schema=$(jq -c --arg q "'" --argjson min "$min_points" '
+              .properties.review_points.minItems = $min |
+              (.. | strings) |= gsub($q; "’")
+            ' .github/codex-review-output-schema.json)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Verify
@@ -265,6 +272,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/review-output"
           if [ -n "$OUTPUT" ]; then
+            if [ -s "$RUNNER_TEMP/review-context/previous-review.json" ]; then
+              OUTPUT=$(jq '.review_points |= map(select(.point != "PR 본문과 실제 변경 사항 일치 여부"))' <<< "$OUTPUT")
+            fi
             printf '%s' "$OUTPUT" | jq '.' > "$RUNNER_TEMP/review-output/review.json"
           fi
 

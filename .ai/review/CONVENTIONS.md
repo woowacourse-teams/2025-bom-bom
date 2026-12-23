@@ -31,7 +31,7 @@
 ## 예외와 로그
 
 - 프로젝트의 추상화된 커스텀 예외 체계를 따른다. 실제 사용 중인 예외 타입과 ErrorDetail을 확인한다.
-- CIllegalArgumentException에는 메서드 파라미터를 식별할 문맥을 담는다. ENTITY_NOT_FOUND에는 ENTITY_TYPE, FORBIDDEN_RESOURCE에는 OPERATION과 요청자·대상의 관계 등 거부 이유를 추가한다. CServerErrorException에는 파라미터 문맥과 실패한 작업을 OPERATION에 담는다. 인증키, 비밀번호, 토큰이나 민감한 본문은 문맥에 그대로 넣지 않는다.
+- CIllegalArgumentException에는 메서드 파라미터를 식별할 문맥을 담는다. ENTITY_NOT_FOUND에는 ENTITY_TYPE, FORBIDDEN_RESOURCE에는 OPERATION과 요청자·대상의 관계 등 거부 이유를 추가한다. CServerErrorException에는 파라미터 문맥과 실패한 작업을 OPERATION에 담는다. 인증키, 비밀번호, 토큰이나 민감한 본문은 문맥에 그대로 넣지 않는다. 요청 URL이나 예외 메시지에 포함된 인증키와 토큰도 로그나 Discord 알림에 노출될 수 있으므로 최종 출력 전에 가려지는지 확인한다.
 - DEBUG는 개발 진단, INFO는 작업 시작·완료 등 의미 있는 정상 이벤트, WARN은 예상 가능한 실패 중 주의가 필요한 상황, ERROR는 기능 실패 등 즉각 조치가 필요한 상황에 쓴다. 환경 기본 방향은 DEV DEBUG, PROD WARN이다. traceId 등 세부 로깅 정책은 논의 중이므로 미적용만으로 필수 수정으로 올리지 않는다.
 
 ## 테스트

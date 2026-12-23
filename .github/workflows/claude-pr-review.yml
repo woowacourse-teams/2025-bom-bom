@@ -6,32 +6,33 @@ name: Backend PR Review
 # Claude가 도는 job은 읽기 권한만 갖고, 게시는 Claude가 없는 publish job이 한다.
 
 on:
+  issue_comment:
+    types: [edited]
   pull_request:
     paths: ['backend/**']
     types: [opened, reopened, synchronize, ready_for_review, labeled]
 
-# 연속으로 push하면 이전 커밋의 리뷰를 취소하고 최신 커밋만 리뷰한다.
-# 리뷰와 관계없는 라벨 이벤트는 run마다 다른 group을 써서 진행 중인 리뷰를 취소하지 않게 한다.
+# 같은 PR의 요청은 순서대로 처리하고, 일반 댓글 수정은 독립된 그룹에서 건너뛴다.
 concurrency:
-  group: claude-pr-review-${{ github.event.pull_request.number }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'claude-review') && github.run_id || 'review' }}
-  cancel-in-progress: true
+  group: backend-review-${{ github.event.pull_request.number || github.event.issue.number }}-${{ ((github.event_name == 'issue_comment' && !(github.event.comment.user.login == 'github-actions[bot]' && contains(github.event.comment.body, '- [x] 재리뷰 요청'))) || (github.event.action == 'labeled' && github.event.label.name != 'claude-review')) && github.run_id || 'review' }}
+  cancel-in-progress: false
 
 env:
-  PR_NUMBER: ${{ github.event.pull_request.number }}
-  BASE_SHA: ${{ github.event.pull_request.base.sha }}
-  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+  PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
 
 jobs:
   prepare:
-    # draft가 아닌 PR이 열리거나 push될 때마다 자동으로 리뷰하고, claude-review 라벨을 달면 다시 리뷰한다.
-    # fork PR과 bot PR은 secret을 받을 수 없어 건너뛴다.
     if: >-
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.type != 'Bot' &&
-      (
-        (github.event.action != 'labeled' && github.event.pull_request.draft == false) ||
-        (github.event.action == 'labeled' && github.event.label.name == 'claude-review')
-      )
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.type != 'Bot' &&
+       ((github.event.action != 'labeled' && !github.event.pull_request.draft) ||
+        github.event.label.name == 'claude-review')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       github.event.comment.user.login == 'github-actions[bot]' &&
+       contains(github.event.changes.body.from, '<!-- backend-review-control -->') &&
+       contains(github.event.changes.body.from, '- [ ] 재리뷰 요청') &&
+       contains(github.event.comment.body, '- [x] 재리뷰 요청'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -39,16 +40,46 @@ jobs:
       pull-requests: read
     outputs:
       has_diff: ${{ steps.context.outputs.has_diff }}
+      head: ${{ steps.target.outputs.head }}
+      base: ${{ steps.target.outputs.base }}
     steps:
+      - name: Select review target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == issue_comment ]]; then
+            access=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$GITHUB_ACTOR/permission" --jq .user.permissions.push)
+            [[ "$access" == true ]] || exit 0
+          fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.state == "open" and .head.repo.full_name == $repo and .user.type != "Bot"' <<< "$pr" >/dev/null || exit 0
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$ACTION" != labeled ]]; then
+            reviewed=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews?per_page=100" |
+              jq 'any(.[][] | select(.user.login == "github-actions[bot]") |
+                .body | capture("<!-- REVIEW_META\n(?<meta>[\\s\\S]*?)\n-->")? |
+                .meta | fromjson?; .source == "claude")')
+            if [[ "$reviewed" == true ]]; then
+              echo "자동 리뷰 1회 완료. 수동 요청을 기다립니다." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          jq -r '"head=\(.head.sha)\nbase=\(.base.sha)"' <<< "$pr" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
+        if: steps.target.outputs.head != ''
         with:
-          ref: ${{ env.HEAD_SHA }}
+          ref: ${{ steps.target.outputs.head }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Build review context
         id: context
+        if: steps.target.outputs.head != ''
         env:
+          BASE_SHA: ${{ steps.target.outputs.base }}
+          HEAD_SHA: ${{ steps.target.outputs.head }}
           GH_TOKEN: ${{ github.token }}
         run: |
           CONTEXT_DIR="$RUNNER_TEMP/review-context"
@@ -116,11 +147,15 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@v4
+        if: steps.context.outputs.has_diff == 'true'
         with:
           name: review-context
           path: ${{ runner.temp }}/review-context/
 
   review:
+    env:
+      HEAD_SHA: ${{ needs.prepare.outputs.head }}
+      BASE_SHA: ${{ needs.prepare.outputs.base }}
     needs: prepare
     if: needs.prepare.outputs.has_diff == 'true'
     runs-on: ubuntu-latest
@@ -156,6 +191,9 @@ jobs:
           claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   verify:
+    env:
+      HEAD_SHA: ${{ needs.prepare.outputs.head }}
+      BASE_SHA: ${{ needs.prepare.outputs.base }}
     needs: [prepare, review]
     # 일부 리뷰어가 실패해도 남은 결과로 검증한다.
     if: ${{ !cancelled() && needs.prepare.outputs.has_diff == 'true' }}
@@ -236,6 +274,9 @@ jobs:
           path: ${{ runner.temp }}/review-output/
 
   publish:
+    env:
+      HEAD_SHA: ${{ needs.prepare.outputs.head }}
+      BASE_SHA: ${{ needs.prepare.outputs.base }}
     needs: [prepare, verify]
     # 검증이 실패해도 publisher가 "결과가 만들어지지 않았다"는 코멘트를 남긴다.
     if: ${{ !cancelled() && needs.prepare.outputs.has_diff == 'true' }}
@@ -267,7 +308,22 @@ jobs:
           ALLOW_APPROVE: 'false'
         run: |
           current=$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json headRefOid --jq .headRefOid)
-          if [ "$current" = "$HEAD_SHA" ]; then bash .github/scripts/publish-codex-review.sh; fi
+          if [[ "$current" != "$HEAD_SHA" ]]; then
+            echo "PR 커밋이 바뀌어 게시를 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          control='<!-- backend-review-control -->'
+          body=$(printf '%s\n\n%s\n' "$control" '- [ ] 재리뷰 요청')
+          endpoint="repos/$REPOSITORY/issues"
+          id=$(gh api --paginate "$endpoint/$PR_NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- backend-review-control -->"))) | .id' | tail -1)
+          if [[ -n "$id" ]]; then
+            REVIEW_CONTROL_URL=$(gh api -X PATCH "$endpoint/comments/$id" -f body="$body" --jq .html_url)
+          else
+            REVIEW_CONTROL_URL=$(gh api "$endpoint/$PR_NUMBER/comments" -f body="$body" --jq .html_url)
+          fi
+          export REVIEW_CONTROL_URL
+          bash .github/scripts/publish-codex-review.sh
 
       - name: Remove rerun label
         if: github.event.action == 'labeled'

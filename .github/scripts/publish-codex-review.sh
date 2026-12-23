@@ -190,6 +190,9 @@ JQ_HELPERS='
   printf '%s\n' '</details>'
   printf '%s\n' ''
 
+  if [[ -n "${REVIEW_CONTROL_URL:-}" ]]; then
+    printf '[재리뷰 요청](%s)에서 체크하면 최신 커밋을 다시 검토합니다.\n\n' "$REVIEW_CONTROL_URL"
+  fi
   printf '%s\n' '<!-- REVIEW_META'
   jq \
     --arg pr "$PR_NUMBER" \

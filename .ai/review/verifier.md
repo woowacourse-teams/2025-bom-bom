@@ -11,7 +11,6 @@ GitHub Actions의 자동 PR 리뷰(`.github/workflows/claude-pr-review.yml`)의 
 ## 먼저 읽을 것
 
 - `.ai/review/REVIEW.md` 전체. 무엇을 지적하고 무엇을 지적하지 않을지의 원본입니다.
-- `.ai/review/CONVENTIONS.md`
 - 변경 모듈의 Controller, Service, Repository와 관련 테스트
 - 프롬프트 끝의 "리뷰 입력 디렉터리"
   - `pr.md`: PR 제목과 본문
@@ -28,7 +27,7 @@ GitHub Actions의 자동 PR 리뷰(`.github/workflows/claude-pr-review.yml`)의 
    않으면 버립니다.
 2. 다음에 해당하면 버립니다.
    - REVIEW.md의 "지적하지 말 것"
-   - CONVENTIONS.md가 의도적으로 정한 방식과 충돌하는 지적
+   - REVIEW.md의 팀 컨벤션에서 정한 방식과 충돌하는 지적
 3. 같은 문제를 가리키는 후보는 하나로 합칩니다.
 4. 남은 지적에 REVIEW.md의 심각도 기준과 근거 기준을 적용합니다. Minor 개수 제한도 지킵니다.
    프로젝트 규칙 위반이면 해당 원본 절을 근거로 적습니다.

@@ -2,7 +2,7 @@ name: Backend PR Review
 
 # 구조·목표 달성·영향 범위를 각각 검토하고,
 # 검증자가 프로젝트 맥락으로 걸러 publish-codex-review.sh로 게시한다.
-# 리뷰어 지침 원본: .ai/review/reviewers/
+# 리뷰어 지침 원본: .ai/review/reviewers.md
 # Claude가 도는 job은 읽기 권한만 갖고, 게시는 Claude가 없는 publish job이 한다.
 
 on:
@@ -236,7 +236,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/review-results"
           {
             echo 'prompt<<PROMPT_EOF'
-            cat .ai/review/reviewers/verifier.md
+            cat .ai/review/verifier.md
             echo
             echo "리뷰 입력 디렉터리: $RUNNER_TEMP/review-context"
             echo "리뷰어 결과 디렉터리: $RUNNER_TEMP/review-results"

@@ -32,12 +32,20 @@ runs:
       shell: bash
       run: |
         CONTEXT_DIR="$RUNNER_TEMP/review-context"
+        section() {
+          awk -v start="<!-- section: $1 -->" '
+            $0 == start { active = 1; next }
+            active && $0 == "<!-- endsection -->" { found = 1; exit }
+            active { print }
+            END { if (!found) exit 1 }
+          ' "$2"
+        }
         {
           echo 'prompt<<PROMPT_EOF'
-          cat .ai/review/reviewers/common.md
+          section common .ai/review/reviewers.md
           echo
-          cat ".ai/review/reviewers/$REVIEWER.md"
-          if [ "$REVIEWER" = structure ]; then cat .ai/review/CONVENTIONS.md; fi
+          section "$REVIEWER" .ai/review/reviewers.md
+          if [ "$REVIEWER" = structure ]; then section conventions .ai/review/REVIEW.md; fi
           echo
           echo "리뷰 입력 디렉터리: $CONTEXT_DIR"
           echo 'PROMPT_EOF'

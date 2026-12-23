@@ -295,7 +295,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.BASE_SHA }}
+          ref: 77bbb643ecc82517cfaf15a38b9a6ba27f877095
           sparse-checkout: .github/scripts
 
       - uses: actions/download-artifact@v4

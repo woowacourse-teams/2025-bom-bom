@@ -1,5 +1,6 @@
 package me.bombom.api.v1.subscribe.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.common.exception.RetryableException;
 import me.bombom.api.v1.common.exception.UnauthorizedException;
 import me.bombom.api.v1.member.domain.Member;
+import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
 import me.bombom.api.v1.subscribe.domain.Subscribe;
 import me.bombom.api.v1.subscribe.domain.SubscribeStatus;
 import me.bombom.api.v1.subscribe.dto.response.SubscribedNewsletterResponse;
@@ -33,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SubscribeService {
 
+    private final Clock clock;
     private final SubscribeRepository subscribeRepository;
     private final NewsletterSubscriptionCountService newsletterSubscriptionCountService;
     private final ApplicationEventPublisher applicationEventPublisher;
@@ -71,7 +74,11 @@ public class SubscribeService {
     }
 
     public List<SubscribedNewsletterResponse> getSubscribedNewsletters(Member member, Language language) {
-        return subscribeRepository.findSubscribedByMemberId(member.getId(), language == Language.KO ? null : language.code());
+        return subscribeRepository.findSubscribedByMemberId(
+                member.getId(),
+                language == Language.KO ? null : language.code(),
+                NewsletterPublicationStatus.suspendedVisibilityCutoff(clock)
+        );
     }
 
     @Transactional

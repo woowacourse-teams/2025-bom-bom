@@ -1,5 +1,6 @@
 package me.bombom.api.v1.subscribe.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.subscribe.domain.Subscribe;
@@ -28,11 +29,14 @@ public interface SubscribeRepository extends JpaRepository<Subscribe, Long> {
         LEFT JOIN NewsletterTranslation t ON t.newsletterId = n.id
             AND t.language = :language AND :language <> 'ko'
         WHERE s.memberId = :memberId
+          AND (n.status = ACTIVE OR (n.status = SUSPENDED
+               AND (n.suspendedAt IS NULL OR n.suspendedAt >= :cutoff)))
         ORDER BY n.name
     """)
     List<SubscribedNewsletterResponse> findSubscribedByMemberId(
             @Param("memberId") Long memberId,
-            @Param("language") String language
+            @Param("language") String language,
+            @Param("cutoff") LocalDate cutoff
     );
 
     boolean existsByMemberIdAndNewsletterId(Long memberId, Long newsletterId);

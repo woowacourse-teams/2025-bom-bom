@@ -148,14 +148,12 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
             LEFT JOIN ContinueReadingRealtime c ON c.memberId = h.memberId
             WHERE h.readAt >= :start
               AND h.readAt < :end
-              AND m.roleId = :roleId
               AND m.provider <> :excludedProvider
             GROUP BY h.memberId, c.dayCount
             """)
     List<LeaguePlacementCandidate> findLeaguePlacementCandidates(
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
-            @Param("roleId") Long roleId,
             @Param("excludedProvider") String excludedProvider
     );
 
@@ -184,14 +182,12 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
             LEFT JOIN Article a ON a.id = h.articleId
             WHERE h.readAt >= :start
               AND h.readAt < :end
-              AND m.roleId = :roleId
               AND m.provider <> :excludedProvider
             ORDER BY h.readAt, h.id
             """)
     List<LeagueRead> findLeagueReads(
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
-            @Param("roleId") Long roleId,
             @Param("excludedProvider") String excludedProvider
     );
 

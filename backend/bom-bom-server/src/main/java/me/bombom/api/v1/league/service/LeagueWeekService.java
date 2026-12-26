@@ -17,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
 import me.bombom.api.v1.league.config.LeagueProperties;
-import me.bombom.api.v1.league.domain.LeagueEligibility;
 import me.bombom.api.v1.league.domain.LeagueEntrant;
 import me.bombom.api.v1.league.domain.LeagueGroup;
 import me.bombom.api.v1.league.domain.LeagueGrouping;
@@ -145,7 +144,6 @@ public class LeagueWeekService {
         List<LeagueRead> earlyReads = articleReadHistoryRepository.findLeagueReads(
                 week.getStartDate().atStartOfDay(),
                 week.getOpenedAt(),
-                LeagueEligibility.MEMBER_ROLE_ID,
                 Member.LOAD_TEST_PROVIDER
         );
         Map<Long, LeagueMember> leagueMembersByMemberId = leagueMembers.stream()

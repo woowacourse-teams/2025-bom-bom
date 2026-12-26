@@ -1,0 +1,203 @@
+{
+  "member": [
+    {
+      "id": 1,
+      "provider": "google",
+      "provider_id": "newsletter-ranking-1",
+      "email": "nr1@bombom.news",
+      "nickname": "회원1",
+      "gender": "NONE",
+      "role_id": 1,
+      "birth_date": "1992-03-01"
+    },
+    {
+      "id": 2,
+      "provider": "google",
+      "provider_id": "newsletter-ranking-2",
+      "email": "nr2@bombom.news",
+      "nickname": "회원2",
+      "gender": "NONE",
+      "role_id": 1
+    }
+  ],
+  "category": [
+    {
+      "id": 1,
+      "name": "트렌드"
+    },
+    {
+      "id": 2,
+      "name": "시사"
+    }
+  ],
+  "newsletter_detail": [
+    {
+      "id": 1,
+      "main_page_url": "https://letter1.com",
+      "subscribe_url": "https://letter1.com/subscribe",
+      "issue_cycle": "매일 발행",
+      "subscribe_count": 0,
+      "sender": "발신자"
+    },
+    {
+      "id": 2,
+      "main_page_url": "https://letter2.com",
+      "subscribe_url": "https://letter2.com/subscribe",
+      "issue_cycle": "매일 발행",
+      "subscribe_count": 0,
+      "sender": "발신자"
+    },
+    {
+      "id": 3,
+      "main_page_url": "https://letter3.com",
+      "subscribe_url": "https://letter3.com/subscribe",
+      "issue_cycle": "매일 발행",
+      "subscribe_count": 0,
+      "sender": "발신자"
+    },
+    {
+      "id": 4,
+      "main_page_url": "https://letter4.com",
+      "subscribe_url": "https://letter4.com/subscribe",
+      "issue_cycle": "매일 발행",
+      "subscribe_count": 0,
+      "sender": "발신자"
+    }
+  ],
+  "newsletter": [
+    {
+      "id": 1,
+      "name": "캐릿",
+      "description": "설명",
+      "image_url": "https://cdn.bombom.news/1.png",
+      "email": "letter1@letter.com",
+      "category_id": 1,
+      "detail_id": 1,
+      "status": "ACTIVE",
+      "source": "EXTERNAL"
+    },
+    {
+      "id": 2,
+      "name": "뉴닉",
+      "description": "설명",
+      "image_url": "https://cdn.bombom.news/2.png",
+      "email": "letter2@letter.com",
+      "category_id": 2,
+      "detail_id": 2,
+      "status": "ACTIVE",
+      "source": "EXTERNAL"
+    },
+    {
+      "id": 3,
+      "name": "어피티",
+      "description": "설명",
+      "image_url": "https://cdn.bombom.news/3.png",
+      "email": "letter3@letter.com",
+      "category_id": 1,
+      "detail_id": 3,
+      "status": "ACTIVE",
+      "source": "EXTERNAL"
+    },
+    {
+      "id": 4,
+      "name": "폐간레터",
+      "description": "설명",
+      "image_url": "https://cdn.bombom.news/4.png",
+      "email": "letter4@letter.com",
+      "category_id": 1,
+      "detail_id": 4,
+      "status": "DISCONTINUED",
+      "source": "EXTERNAL"
+    }
+  ],
+  "newsletter_translation": [
+    {
+      "newsletter_id": 1,
+      "language": "en",
+      "name": "Careet",
+      "description": null
+    }
+  ],
+  "subscribe": [
+    {
+      "id": 1,
+      "member_id": 1,
+      "newsletter_id": 3,
+      "status": "SUBSCRIBED"
+    }
+  ],
+  "newsletter_ranking": [
+    {
+      "id": 1,
+      "ranked_date": "2026-12-28",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "ALL",
+      "newsletter_id": 1,
+      "rank_order": 1
+    },
+    {
+      "id": 2,
+      "ranked_date": "2026-12-28",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "ALL",
+      "newsletter_id": 2,
+      "rank_order": 2
+    },
+    {
+      "id": 3,
+      "ranked_date": "2026-12-28",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "ALL",
+      "newsletter_id": 3,
+      "rank_order": 3
+    },
+    {
+      "id": 4,
+      "ranked_date": "2026-12-28",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "ALL",
+      "newsletter_id": 4,
+      "rank_order": 4
+    },
+    {
+      "id": 5,
+      "ranked_date": "2026-12-27",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "ALL",
+      "newsletter_id": 2,
+      "rank_order": 1
+    },
+    {
+      "id": 6,
+      "ranked_date": "2026-12-27",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "ALL",
+      "newsletter_id": 1,
+      "rank_order": 2
+    },
+    {
+      "id": 7,
+      "ranked_date": "2026-12-28",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "AGE30S",
+      "newsletter_id": 3,
+      "rank_order": 1
+    },
+    {
+      "id": 8,
+      "ranked_date": "2026-12-28",
+      "sort_type": "SUBSCRIBER_COUNT",
+      "age_group": "AGE30S",
+      "newsletter_id": 1,
+      "rank_order": 1
+    },
+    {
+      "id": 9,
+      "ranked_date": "2026-12-28",
+      "sort_type": "READ_RATE",
+      "age_group": "ALL",
+      "newsletter_id": 3,
+      "rank_order": 1
+    }
+  ]
+}

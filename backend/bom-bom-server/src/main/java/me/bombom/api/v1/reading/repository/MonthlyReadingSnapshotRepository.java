@@ -1,5 +1,6 @@
 package me.bombom.api.v1.reading.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.reading.domain.MonthlyReadingSnapshot;
@@ -26,7 +27,9 @@ public interface MonthlyReadingSnapshotRepository extends JpaRepository<MonthlyR
 			cb_latest.badge_grade AS challengeBadgeGrade,
 			cb_latest.challenge_name AS challengeBadgeName,
 			cb_latest.challenge_generation AS challengeBadgeGeneration,
-			sb_latest.streak_day_count AS streakDayCount
+			sb_latest.streak_day_count AS streakDayCount,
+			ml.tier AS leagueTier,
+			pr.rank_order AS previousRank
 		FROM (
 			SELECT
 				mr.member_id,
@@ -64,12 +67,17 @@ public interface MonthlyReadingSnapshotRepository extends JpaRepository<MonthlyR
 			sb.created_at DESC
 			LIMIT 1
 		) sb_latest ON true
+		LEFT JOIN member_league ml ON ml.member_id = ranked.member_id
+		LEFT JOIN daily_reading_rank pr ON pr.member_id = ranked.member_id
+			AND pr.ranking_type = 'MONTHLY'
+			AND pr.ranked_date = :previousRankedDate
 		ORDER BY ranked.rank_order, ranked.nickname
 	""", nativeQuery = true)
 	List<MonthlyReadingRankFlat> findMonthlyRanking(
 			@Param("limit") int limit,
 			@Param("lastMonthYear") Integer lastMonthYear,
-			@Param("lastMonthValue") Integer lastMonthValue
+			@Param("lastMonthValue") Integer lastMonthValue,
+			@Param("previousRankedDate") LocalDate previousRankedDate
 	);
 
 	@Query(value = """
@@ -117,7 +125,9 @@ public interface MonthlyReadingSnapshotRepository extends JpaRepository<MonthlyR
 			cb_latest.badge_grade AS challengeBadgeGrade,
 			cb_latest.challenge_name AS challengeBadgeName,
 			cb_latest.challenge_generation AS challengeBadgeGeneration,
-			sb_latest.streak_day_count AS streakDayCount
+			sb_latest.streak_day_count AS streakDayCount,
+			ml.tier AS leagueTier,
+			CAST(NULL AS SIGNED) AS previousRank
 		FROM monthly_reading_snapshot mr
 		JOIN member m ON mr.member_id = m.id
 		LEFT JOIN badge rb ON rb.member_id = mr.member_id
@@ -144,6 +154,7 @@ public interface MonthlyReadingSnapshotRepository extends JpaRepository<MonthlyR
 			sb.created_at DESC
 			LIMIT 1
 		) sb_latest ON true
+		LEFT JOIN member_league ml ON ml.member_id = mr.member_id
 		WHERE mr.member_id = :memberId
 			AND mr.rank_order IS NOT NULL
 	""", nativeQuery = true)

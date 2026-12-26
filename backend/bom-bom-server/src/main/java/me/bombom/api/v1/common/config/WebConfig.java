@@ -7,6 +7,7 @@ import me.bombom.api.log.MDCLoggingFilter;
 import me.bombom.api.v1.common.resolver.LoginMemberArgumentResolver;
 import me.bombom.api.v1.common.session.SessionCookieRefreshInterceptor;
 import me.bombom.api.v1.inquiry.resolver.GuestIdArgumentResolver;
+import me.bombom.api.v1.league.interceptor.LeagueVisitInterceptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -22,6 +23,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
     private final CookieSerializer cookieSerializer;
+    private final LeagueVisitInterceptor leagueVisitInterceptor;
 
     @Value("${server.servlet.session.cookie.name:JSESSIONID_PROD}")
     private String sessionCookieName;
@@ -42,6 +44,7 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new SessionCookieRefreshInterceptor(cookieSerializer));
+        registry.addInterceptor(leagueVisitInterceptor);
     }
 
     @Override

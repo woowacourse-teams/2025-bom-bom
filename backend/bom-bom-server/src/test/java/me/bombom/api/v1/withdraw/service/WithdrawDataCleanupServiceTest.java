@@ -1,7 +1,9 @@
 package me.bombom.api.v1.withdraw.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import me.bombom.api.v1.TestFixture;
@@ -34,6 +36,16 @@ import me.bombom.api.v1.coupon.domain.CouponIssue;
 import me.bombom.api.v1.coupon.repository.CouponIssueRepository;
 import me.bombom.api.v1.image.domain.ImageUploadBucketKey;
 import me.bombom.api.v1.image.repository.ImageUploadTokenBucketRepository;
+import me.bombom.api.v1.league.domain.LeagueDemotionNotification;
+import me.bombom.api.v1.league.domain.LeagueMember;
+import me.bombom.api.v1.league.domain.LeagueTier;
+import me.bombom.api.v1.league.domain.MemberLeague;
+import me.bombom.api.v1.league.repository.LeagueDemotionNotificationRepository;
+import me.bombom.api.v1.league.repository.LeagueMemberRepository;
+import me.bombom.api.v1.league.repository.MemberLeagueRepository;
+import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizAttempt;
+import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizPlatform;
+import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.domain.MemberFcmToken;
 import me.bombom.api.v1.member.domain.MemberNotificationSetting;
@@ -42,17 +54,17 @@ import me.bombom.api.v1.member.repository.MemberNotificationSettingRepository;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.api.v1.nativenewsletter.maeilmail.domain.MaeilMailSentContent;
 import me.bombom.api.v1.nativenewsletter.maeilmail.repository.MaeilMailSentContentRepository;
+import me.bombom.api.v1.reading.domain.DailyReadingRank;
 import me.bombom.api.v1.reading.domain.MemberReadTokenBucket;
+import me.bombom.api.v1.reading.domain.ReadingRankingType;
+import me.bombom.api.v1.reading.repository.DailyReadingRankRepository;
 import me.bombom.api.v1.reading.repository.MemberReadTokenBucketRepository;
-import me.bombom.api.v1.subscribe.domain.NewsletterSubscriptionCount;
-import me.bombom.api.v1.subscribe.domain.Subscribe;
-import me.bombom.api.v1.subscribe.repository.NewsletterSubscriptionCountRepository;
-import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizAttempt;
-import me.bombom.api.v1.literacyquiz.domain.LiteracyQuizPlatform;
-import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
 import me.bombom.api.v1.signupsource.domain.MemberSignupSource;
 import me.bombom.api.v1.signupsource.domain.SignupSource;
 import me.bombom.api.v1.signupsource.repository.MemberSignupSourceRepository;
+import me.bombom.api.v1.subscribe.domain.NewsletterSubscriptionCount;
+import me.bombom.api.v1.subscribe.domain.Subscribe;
+import me.bombom.api.v1.subscribe.repository.NewsletterSubscriptionCountRepository;
 import me.bombom.api.v1.subscribe.repository.SubscribeRepository;
 import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -66,6 +78,18 @@ class WithdrawDataCleanupServiceTest {
 
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private LeagueMemberRepository leagueMemberRepository;
+
+    @Autowired
+    private MemberLeagueRepository memberLeagueRepository;
+
+    @Autowired
+    private LeagueDemotionNotificationRepository leagueDemotionNotificationRepository;
+
+    @Autowired
+    private DailyReadingRankRepository dailyReadingRankRepository;
 
     @Autowired
     private BadgeRepository badgeRepository;
@@ -158,6 +182,61 @@ class WithdrawDataCleanupServiceTest {
             softly.assertThat(cleaned.getMemberId()).isNull();
             softly.assertThat(cleaned.getVisitorId()).isEqualTo("visitor-withdraw");
         });
+    }
+
+    @Test
+    void 탈퇴하면_리그_기록과_단계를_지우고_다른_조원의_기록은_남긴다() {
+        // given
+        Member withdrawer = memberRepository.save(TestFixture.uniqueMemberFixture());
+        Member groupMember = memberRepository.save(TestFixture.uniqueMemberFixture());
+        saveLeagueMember(withdrawer);
+        saveLeagueMember(groupMember);
+
+        // when
+        boolean isSucceeded = withdrawDataCleanupService.cleanupByMemberId(withdrawer.getId());
+
+        // then
+        assertSoftly(softly -> {
+            softly.assertThat(isSucceeded).isTrue();
+            softly.assertThat(leagueMemberRepository.findAll()).extracting(LeagueMember::getMemberId)
+                    .containsExactly(groupMember.getId());
+            softly.assertThat(memberLeagueRepository.findAll()).extracting(MemberLeague::getMemberId)
+                    .containsExactly(groupMember.getId());
+            softly.assertThat(leagueDemotionNotificationRepository.findAll())
+                    .extracting(LeagueDemotionNotification::getMemberId)
+                    .containsExactly(groupMember.getId());
+        });
+    }
+
+    private void saveLeagueMember(Member member) {
+        memberLeagueRepository.save(MemberLeague.join(member.getId()));
+        LeagueMember leagueMember = leagueMemberRepository.save(LeagueMember.builder()
+                .weekId(1L)
+                .memberId(member.getId())
+                .groupId(1L)
+                .reachedAt(LocalDateTime.of(2026, 12, 28, 0, 0))
+                .build());
+        leagueDemotionNotificationRepository.save(
+                LeagueDemotionNotification.createPending(leagueMember, LeagueTier.GOLD)
+        );
+    }
+
+    @Test
+    void 탈퇴하면_날마다_남긴_읽기_순위를_지운다() {
+        // given
+        Member withdrawer = memberRepository.save(TestFixture.uniqueMemberFixture());
+        dailyReadingRankRepository.save(DailyReadingRank.builder()
+                .rankingType(ReadingRankingType.MONTHLY)
+                .rankedDate(LocalDate.of(2026, 12, 25))
+                .memberId(withdrawer.getId())
+                .rankOrder(1L)
+                .build());
+
+        // when
+        withdrawDataCleanupService.cleanupByMemberId(withdrawer.getId());
+
+        // then
+        assertThat(dailyReadingRankRepository.count()).isZero();
     }
 
     @Test

@@ -30,6 +30,9 @@ import me.bombom.api.v1.member.enums.Gender;
 )
 public class Member extends BaseEntity implements Serializable {
 
+    /** 부하 테스트용으로 만든 계정. 순위처럼 회원을 세는 곳에서 뺀다. */
+    public static final String LOAD_TEST_PROVIDER = "loadtest";
+
     private static final long serialVersionUID = 1L;
 
     @Id

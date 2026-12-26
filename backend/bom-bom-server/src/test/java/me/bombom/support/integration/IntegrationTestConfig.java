@@ -8,6 +8,7 @@ import me.bombom.api.v1.literacyquiz.service.LiteracyQuizStatisticsCache;
 import me.bombom.support.auth.FakeAppleOAuth2Service;
 import me.bombom.support.auth.FakeOAuth2LoginSuccessHandler;
 import me.bombom.support.holiday.FakeHolidayApiClient;
+import me.bombom.support.league.FakeLeagueVisitCache;
 import me.bombom.support.literacyquiz.FakeLiteracyQuizService;
 import me.bombom.support.notification.FakeDiscordWebhookNotifier;
 import me.bombom.support.persistence.CleanUp;
@@ -81,6 +82,12 @@ public class IntegrationTestConfig {
                 properties,
                 clock
         );
+    }
+
+    @Bean
+    @Primary
+    FakeLeagueVisitCache fakeLeagueVisitCache() {
+        return new FakeLeagueVisitCache();
     }
 
     @Bean

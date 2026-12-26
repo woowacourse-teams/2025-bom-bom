@@ -3,8 +3,7 @@ package me.bombom.api.v1.badge.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import me.bombom.api.v1.badge.domain.BadgeGrade;
-import me.bombom.api.v1.reading.dto.MonthlyReadingRankFlat;
-import me.bombom.api.v1.reading.dto.ContinueReadingRankFlat;
+import me.bombom.api.v1.badge.dto.RepresentativeBadges;
 
 public record ChallengeBadgeResponse(
 
@@ -18,23 +17,12 @@ public record ChallengeBadgeResponse(
         int generation
 ) {
 
-    public static ChallengeBadgeResponse from(MonthlyReadingRankFlat flat) {
-        if (flat.hasChallengeBadge()) {
+    public static ChallengeBadgeResponse from(RepresentativeBadges badges) {
+        if (badges.hasChallengeBadge()) {
             return new ChallengeBadgeResponse(
-                    BadgeGrade.valueOf(flat.challengeBadgeGrade()),
-                    flat.challengeBadgeName(),
-                    flat.challengeBadgeGeneration()
-            );
-        }
-        return null;
-    }
-
-    public static ChallengeBadgeResponse from(ContinueReadingRankFlat flat) {
-        if (flat.hasChallengeBadge()) {
-            return new ChallengeBadgeResponse(
-                    BadgeGrade.valueOf(flat.challengeBadgeGrade()),
-                    flat.challengeBadgeName(),
-                    flat.challengeBadgeGeneration()
+                    BadgeGrade.valueOf(badges.challengeBadgeGrade()),
+                    badges.challengeBadgeName(),
+                    badges.challengeBadgeGeneration()
             );
         }
         return null;

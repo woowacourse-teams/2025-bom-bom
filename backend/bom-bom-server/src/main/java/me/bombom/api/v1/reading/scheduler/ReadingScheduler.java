@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.reading.service.ContinueReadingShieldService;
+import me.bombom.api.v1.reading.service.DailyReadingRankService;
 import me.bombom.api.v1.reading.service.ReadingService;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -19,9 +20,11 @@ public class ReadingScheduler {
     private static final String DAILY_CRON = "0 0 0 * * *";
     private static final String WEEKLY_CRON = "0 0 0 * * MON";
     private static final String MONTHLY_CRON = "0 0 0 1 * ?";
+    private static final String DAILY_RANK_CRON = "0 59 23 * * *";
 
     private final ReadingService readingService;
     private final ContinueReadingShieldService continueReadingShieldService;
+    private final DailyReadingRankService dailyReadingRankService;
     private final Clock clock;
 
     @Scheduled(cron = DAILY_CRON, zone = TIME_ZONE)
@@ -31,6 +34,16 @@ public class ReadingScheduler {
         readingService.resetContinueReadingCount();
         continueReadingShieldService.resetMonthlyShieldsIfFirstDay();
         readingService.resetTodayReadingCount();
+    }
+
+    /**
+     * 0시가 되면 읽지 않은 회원의 연속 일수와 월초의 월간 읽은 수가 0이 되므로, 그 전에 오늘 순위를 남긴다.
+     */
+    @Scheduled(cron = DAILY_RANK_CRON, zone = TIME_ZONE)
+    @SchedulerLock(name = "save_daily_reading_rank", lockAtLeastFor = "PT4S", lockAtMostFor = "PT50S")
+    public void saveDailyReadingRank() {
+        log.info("오늘 독서왕 순위 저장");
+        dailyReadingRankService.saveTodayRanks();
     }
 
     @Scheduled(cron = WEEKLY_CRON, zone = TIME_ZONE)

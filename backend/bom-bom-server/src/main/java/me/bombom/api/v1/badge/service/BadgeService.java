@@ -1,8 +1,12 @@
 package me.bombom.api.v1.badge.service;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.badge.domain.BadgeGrade;
@@ -10,6 +14,7 @@ import me.bombom.api.v1.badge.domain.ChallengeBadge;
 import me.bombom.api.v1.badge.domain.RankingBadge;
 import me.bombom.api.v1.badge.domain.StreakBadge;
 import me.bombom.api.v1.badge.domain.StreakBadgeTier;
+import me.bombom.api.v1.badge.dto.MemberBadgesFlat;
 import me.bombom.api.v1.badge.repository.BadgeRepository;
 import me.bombom.api.v1.badge.repository.ChallengeBadgeRepository;
 import me.bombom.api.v1.badge.repository.RankingBadgeRepository;
@@ -30,6 +35,23 @@ public class BadgeService {
     private final BadgeRepository badgeRepository;
     private final ChallengeBadgeRepository challengeBadgeRepository;
     private final RankingBadgeRepository rankingBadgeRepository;
+
+    /**
+     * 순위 옆에 보여 줄 회원별 대표 배지. 독서왕 배지는 지난달에 받은 것만 보여 준다.
+     */
+    public Map<Long, MemberBadgesFlat> findRepresentativeBadges(Collection<Long> memberIds, LocalDate today) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate lastMonth = today.minusMonths(1);
+        return badgeRepository.findRepresentativeBadges(memberIds, lastMonth.getYear(), lastMonth.getMonthValue())
+                .stream()
+                .collect(Collectors.toMap(
+                        MemberBadgesFlat::memberId,
+                        Function.identity(),
+                        (first, duplicated) -> first
+                ));
+    }
 
     @Transactional
     public void issueRankingBadges(List<RankerInfo> rankers, LocalDate period) {

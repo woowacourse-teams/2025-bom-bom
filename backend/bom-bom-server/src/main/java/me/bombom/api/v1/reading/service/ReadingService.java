@@ -25,6 +25,8 @@ import me.bombom.api.v1.reading.domain.ContinueReadingSnapshot;
 import me.bombom.api.v1.reading.domain.LowestRankWithDifference;
 import me.bombom.api.v1.reading.domain.MonthlyReadingRealtime;
 import me.bombom.api.v1.reading.domain.MonthlyReadingSnapshot;
+import me.bombom.api.v1.common.PreviousRanks;
+import me.bombom.api.v1.reading.domain.ReadingRankingType;
 import me.bombom.api.v1.reading.domain.ReadingSnapshotType;
 import me.bombom.api.v1.reading.domain.TodayReading;
 import me.bombom.api.v1.reading.domain.WeeklyReading;
@@ -87,6 +89,7 @@ public class ReadingService {
     private final BadgeService badgeService;
     private final ContinueReadingShieldService continueReadingShieldService;
     private final ContinueReadingDailyResultService continueReadingDailyResultService;
+    private final DailyReadingRankService dailyReadingRankService;
     private final DiscordWebhookNotifier discordWebhookNotifier;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final Clock clock;
@@ -265,12 +268,14 @@ public class ReadingService {
 
     public MonthlyReadingRankingResponse getMonthlyReadingRank(int limit) {
         LocalDate lastMonth = getLastMonth();
+        PreviousRanks previousRanks = dailyReadingRankService.getPreviousRanks(ReadingRankingType.MONTHLY);
         List<MonthlyReadingRankFlat> flatResults = monthlyReadingSnapshotRepository.findMonthlyRanking(
             limit,
             lastMonth.getYear(),
-            lastMonth.getMonthValue()
+            lastMonth.getMonthValue(),
+            previousRanks.rankedDate()
         );
-        List<MonthlyReadingRankResponse> monthlyRanking = MonthlyReadingRankResponse.from(flatResults);
+        List<MonthlyReadingRankResponse> monthlyRanking = MonthlyReadingRankResponse.of(flatResults, previousRanks);
         LocalDateTime rankingUpdatedAt = readingSnapshotMetaService.getSnapshotAt(ReadingSnapshotType.MONTHLY);
         ZonedDateTime serverNow = getCurrentServerZoneDateTime(scheduleProps.zoneId());
         ZonedDateTime nextRefreshAt = requireNextRankingRefresh(serverNow, scheduleProps.cronExpression());
@@ -299,12 +304,14 @@ public class ReadingService {
 
     public ContinueReadingRankingResponse getContinueReadingRank(int limit) {
         LocalDate lastMonth = getLastMonth();
+        PreviousRanks previousRanks = dailyReadingRankService.getPreviousRanks(ReadingRankingType.CONTINUE);
         List<ContinueReadingRankFlat> flatResults = continueReadingRankingSnapshotRepository.findContinueReadingRanking(
             limit,
             lastMonth.getYear(),
-            lastMonth.getMonthValue()
+            lastMonth.getMonthValue(),
+            previousRanks.rankedDate()
         );
-        List<ContinueReadingRankResponse> ranking = ContinueReadingRankResponse.from(flatResults);
+        List<ContinueReadingRankResponse> ranking = ContinueReadingRankResponse.of(flatResults, previousRanks);
         LocalDateTime rankingUpdatedAt = readingSnapshotMetaService.getSnapshotAt(ReadingSnapshotType.CONTINUE);
         ZonedDateTime serverNow = getCurrentServerZoneDateTime(
             continueReadingRankingScheduleProperties.zoneId()
@@ -387,6 +394,7 @@ public class ReadingService {
         memberReadTokenBucketRepository.bulkDeleteAllByMemberId(memberId);
         continueReadingShieldService.deleteByMemberId(memberId);
         continueReadingDailyResultService.deleteByMemberId(memberId);
+        dailyReadingRankService.deleteByMemberId(memberId);
     }
 
     private LocalDate getLastMonth() {

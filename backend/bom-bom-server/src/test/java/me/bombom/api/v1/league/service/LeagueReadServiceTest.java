@@ -27,6 +27,7 @@ import me.bombom.api.v1.league.repository.LeagueMemberRepository;
 import me.bombom.api.v1.league.repository.LeagueWeekRepository;
 import me.bombom.api.v1.league.repository.MemberLeagueRepository;
 import me.bombom.api.v1.member.domain.Member;
+import me.bombom.api.v1.member.enums.Gender;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -140,10 +141,26 @@ class LeagueReadServiceTest {
     }
 
     @Test
-    void 운영진은_읽어도_참여하지_않는다() {
+    void 운영진도_읽으면_참여한다() {
         Member staff = memberRepository.save(TestFixture.createMemberWithRole("staff", "staff", STAFF_ROLE_ID));
 
         leagueReadService.recordRead(staff.getId(), READ_AT, true);
+
+        assertThat(findLeagueMember(staff).getScore()).isEqualTo(3 + 10 + 10 + 5);
+    }
+
+    @Test
+    void 부하_테스트_계정은_읽어도_참여하지_않는다() {
+        Member loadTester = memberRepository.save(Member.builder()
+                .provider(Member.LOAD_TEST_PROVIDER)
+                .providerId("loadTester")
+                .email("loadTester@bombom.news")
+                .nickname("loadTester")
+                .gender(Gender.NONE)
+                .roleId(1L)
+                .build());
+
+        leagueReadService.recordRead(loadTester.getId(), READ_AT, true);
 
         assertThat(leagueMemberRepository.count()).isZero();
     }

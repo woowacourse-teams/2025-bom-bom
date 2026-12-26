@@ -12,7 +12,6 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
-import me.bombom.api.v1.league.domain.LeagueEligibility;
 import me.bombom.api.v1.league.domain.LeagueEntrant;
 import me.bombom.api.v1.league.domain.LeaguePlacement;
 import me.bombom.api.v1.league.domain.LeagueTier;
@@ -68,7 +67,6 @@ public class LeaguePlacementService {
         return articleReadHistoryRepository.findLeaguePlacementCandidates(
                         weekStartDate.minusWeeks(PLACEMENT_WEEKS).atStartOfDay(),
                         weekStartDate.atStartOfDay(),
-                        LeagueEligibility.MEMBER_ROLE_ID,
                         Member.LOAD_TEST_PROVIDER
                 )
                 .stream()

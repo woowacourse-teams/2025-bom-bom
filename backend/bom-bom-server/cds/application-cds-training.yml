@@ -193,3 +193,8 @@ bom-bom:
     read-count:
       bucket-capacity: 3
       refill-seconds: 50
+holiday:
+  api:
+    url: http://localhost
+    service-key: cds-training
+    cron: "-"

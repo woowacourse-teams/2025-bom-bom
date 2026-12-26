@@ -39,6 +39,7 @@ public class DailyReadingRank extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private ReadingRankingType rankingType;
 
+    // 이 순위로 하루를 마친 날
     @Column(nullable = false)
     private LocalDate rankedDate;
 

@@ -39,9 +39,11 @@ public class LeagueWeek extends BaseEntity {
     @Column(nullable = false)
     private LocalDate startDate;
 
+    // 조 편성을 마친 시각. 이 시각 전의 읽기는 편성하면서 한 번에 반영한다
     @Column(nullable = false)
     private LocalDateTime openedAt;
 
+    // 결과를 확정한 시각. 채워지면 XP를 더 받지 않는다
     private LocalDateTime settledAt;
 
     @Builder

@@ -39,6 +39,7 @@ public class NewsletterDailyReceipt extends BaseEntity {
     @Column(nullable = false)
     private Long newsletterId;
 
+    // 받은 회원의 출생 연도. 생년월일을 등록하지 않았으면 0
     @Column(nullable = false)
     private int birthYear;
 

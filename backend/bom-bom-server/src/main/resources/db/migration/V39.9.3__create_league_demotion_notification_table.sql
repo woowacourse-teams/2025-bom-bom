@@ -1,10 +1,9 @@
--- 일요일 저녁, 오늘 하나만 읽으면 강등을 피하는 회원에게 보낼 푸시. 푸시 서버가 PENDING 행을 읽어 보낸다.
 CREATE TABLE league_demotion_notification
 (
     id            BIGINT        NOT NULL AUTO_INCREMENT,
     week_id       BIGINT        NOT NULL,
     member_id     BIGINT        NOT NULL,
-    tier          VARCHAR(20)   NOT NULL COMMENT '지키려는 단계',
+    tier          VARCHAR(20)   NOT NULL,
     status        VARCHAR(20)   NOT NULL,
     attempts      INT           NOT NULL DEFAULT 0,
     next_retry_at DATETIME(6)   NULL,

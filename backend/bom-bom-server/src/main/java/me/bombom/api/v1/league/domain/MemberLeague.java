@@ -40,9 +40,11 @@ public class MemberLeague extends BaseEntity {
     @Column(nullable = false, length = 20)
     private LeagueTier tier;
 
+    // 하나도 읽지 않고 연속으로 지나간 주 수
     @Column(nullable = false)
     private int idleWeeks;
 
+    // 주 3일 이상 읽기를 연속으로 이어 온 주 수
     @Column(nullable = false)
     private int keepWeeks;
 

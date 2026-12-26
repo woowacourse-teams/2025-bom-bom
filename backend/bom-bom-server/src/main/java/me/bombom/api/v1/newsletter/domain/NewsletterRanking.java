@@ -17,6 +17,9 @@ import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import me.bombom.api.v1.common.BaseEntity;
 
+/**
+ * 하루에 한 번 다시 매기는 뉴스레터 순위. 어제보다 몇 계단 오르내렸는지 견주려고 바로 앞 순위까지만 둔다.
+ */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

@@ -42,6 +42,7 @@ public class LeagueDemotionNotification extends BaseEntity {
     @Column(nullable = false)
     private Long memberId;
 
+    // 지키려는 단계
     @Column(nullable = false, length = 20)
     @Enumerated(EnumType.STRING)
     private LeagueTier tier;

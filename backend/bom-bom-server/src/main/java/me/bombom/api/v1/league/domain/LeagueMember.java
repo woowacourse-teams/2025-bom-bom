@@ -53,6 +53,7 @@ public class LeagueMember extends BaseEntity {
     @Column(nullable = false)
     private Long groupId;
 
+    // 이번 주 XP. 꾸준함 보너스를 받고 시작한다
     @Column(nullable = false)
     private int score;
 
@@ -62,18 +63,22 @@ public class LeagueMember extends BaseEntity {
     @Column(nullable = false, columnDefinition = "CHAR(7)")
     private String dailyReadCounts = WeeklyReadCounts.empty().value();
 
+    // 접속한 요일 비트. 월=1, 화=2 … 일=64
     @Column(nullable = false)
     private int visitMask;
 
+    // 현재 XP에 도달한 시각
     @Column(nullable = false)
     private LocalDateTime reachedAt;
 
+    // 마감할 때 확정한 순위. 그 전에는 조회할 때 정렬해서 구한다
     private Integer finalRank;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private LeagueResult result;
 
+    // 지난주 결과 화면을 확인한 시각
     private LocalDateTime resultCheckedAt;
 
     @Builder

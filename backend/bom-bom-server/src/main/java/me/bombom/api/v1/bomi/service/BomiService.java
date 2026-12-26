@@ -24,6 +24,7 @@ import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.member.domain.Member;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -71,6 +72,12 @@ public class BomiService {
         BomiLook look = request.toLook();
         loadCatalog().validate(look, new HashSet<>(findOwnedItemIds(member.getId())));
         bomiRepository.upsert(member.getId(), look, LocalDateTime.now(clock));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void deleteAllByMemberId(Long memberId) {
+        bomiRepository.bulkDeleteAllByMemberId(memberId);
+        bomiItemOwnershipRepository.bulkDeleteAllByMemberId(memberId);
     }
 
     private BomiCatalog loadCatalog() {

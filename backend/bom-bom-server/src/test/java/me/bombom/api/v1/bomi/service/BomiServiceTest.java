@@ -203,6 +203,22 @@ class BomiServiceTest {
         });
     }
 
+    @Test
+    void 회원의_봄이와_보유_아이템을_모두_삭제하고_다른_회원의_봄이는_남긴다() {
+        Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
+        own(CAPE);
+        bomiService.updateBomi(member, request(BomiPose.STANDING, FEMALE_HAIR, SMILE, null));
+        bomiService.updateBomi(other, request(BomiPose.STANDING, FEMALE_HAIR, SMILE, null));
+
+        bomiService.deleteAllByMemberId(member.getId());
+
+        assertSoftly(softly -> {
+            softly.assertThat(bomiRepository.findByMemberId(member.getId())).isEmpty();
+            softly.assertThat(bomiRepository.findByMemberId(other.getId())).isPresent();
+            softly.assertThat(bomiItemOwnershipRepository.findAllByMemberId(member.getId())).isEmpty();
+        });
+    }
+
     private void own(long itemId) {
         bomiItemOwnershipRepository.save(BomiItemOwnership.builder()
                 .memberId(member.getId())

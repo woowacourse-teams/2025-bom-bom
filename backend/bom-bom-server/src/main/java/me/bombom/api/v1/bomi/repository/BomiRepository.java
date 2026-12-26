@@ -13,6 +13,13 @@ public interface BomiRepository extends JpaRepository<Bomi, Long> {
 
     Optional<Bomi> findByMemberId(Long memberId);
 
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            DELETE FROM Bomi b
+            WHERE b.memberId = :memberId
+            """)
+    void bulkDeleteAllByMemberId(@Param("memberId") Long memberId);
+
     default void upsert(Long memberId, BomiLook look, LocalDateTime now) {
         upsert(
                 memberId,

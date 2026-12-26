@@ -33,7 +33,7 @@ CREATE TABLE inquiry_ai_workflow (
     session_url VARCHAR(255) NULL,
     category_id BIGINT NULL,
     assignee_id BIGINT NULL,
-    suggested_answer TEXT NULL,
+    suggested_answer VARCHAR(500) NULL,
     ticket_key VARCHAR(32) NULL,
     failure_reason VARCHAR(500) NULL,
     created_at DATETIME(6) NOT NULL,

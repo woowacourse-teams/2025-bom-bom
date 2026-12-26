@@ -94,7 +94,7 @@ public class BomiService {
     @Transactional
     public void updateBomi(Member member, UpdateBomiRequest request) {
         BomiLook look = request.toLook();
-        loadCatalog().validate(look, new HashSet<>(findOwnedItemIds(member.getId())));
+        loadCatalog().validate(member.getId(), look, new HashSet<>(findOwnedItemIds(member.getId())));
         bomiRepository.upsert(member.getId(), look, LocalDateTime.now(clock));
     }
 

@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 
 class BomiCatalogTest {
 
+    private static final Long MEMBER_ID = 1L;
+
     private static final BomiItem FEMALE_HAIR = item(1L, BomiSlot.HAIR, true, true);
     private static final BomiItem MALE_HAIR = item(2L, BomiSlot.HAIR, true, false);
     private static final BomiItem SMILE = item(3L, BomiSlot.FACE, true, true);
@@ -61,7 +63,7 @@ class BomiCatalogTest {
     void 기본_아이템은_보유하지_않아도_착용할_수_있다() {
         BomiLook look = look(2L, null);
 
-        assertThatCode(() -> new BomiCatalog(ITEMS).validate(look, Set.of()))
+        assertThatCode(() -> new BomiCatalog(ITEMS).validate(MEMBER_ID, look, Set.of()))
                 .doesNotThrowAnyException();
     }
 
@@ -69,7 +71,7 @@ class BomiCatalogTest {
     void 보유한_아이템을_착용할_수_있다() {
         BomiLook look = look(1L, 9L);
 
-        assertThatCode(() -> new BomiCatalog(ITEMS).validate(look, Set.of(9L)))
+        assertThatCode(() -> new BomiCatalog(ITEMS).validate(MEMBER_ID, look, Set.of(9L)))
                 .doesNotThrowAnyException();
     }
 
@@ -77,7 +79,7 @@ class BomiCatalogTest {
     void 보유하지_않은_아이템을_착용하면_예외가_발생한다() {
         BomiLook look = look(1L, 9L);
 
-        assertThatThrownBy(() -> new BomiCatalog(ITEMS).validate(look, Set.of()))
+        assertThatThrownBy(() -> new BomiCatalog(ITEMS).validate(MEMBER_ID, look, Set.of()))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .extracting("errorDetail")
                 .isEqualTo(ErrorDetail.FORBIDDEN_RESOURCE);
@@ -87,7 +89,7 @@ class BomiCatalogTest {
     void 없는_아이템을_착용하면_예외가_발생한다() {
         BomiLook look = look(1L, 999L);
 
-        assertThatThrownBy(() -> new BomiCatalog(ITEMS).validate(look, Set.of(999L)))
+        assertThatThrownBy(() -> new BomiCatalog(ITEMS).validate(MEMBER_ID, look, Set.of(999L)))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .extracting("errorDetail")
                 .isEqualTo(ErrorDetail.INVALID_INPUT_VALUE);
@@ -97,7 +99,7 @@ class BomiCatalogTest {
     void 아이템을_다른_슬롯에_넣으면_예외가_발생한다() {
         BomiLook look = look(3L, null);
 
-        assertThatThrownBy(() -> new BomiCatalog(ITEMS).validate(look, Set.of()))
+        assertThatThrownBy(() -> new BomiCatalog(ITEMS).validate(MEMBER_ID, look, Set.of()))
                 .isInstanceOf(CIllegalArgumentException.class)
                 .extracting("errorDetail")
                 .isEqualTo(ErrorDetail.INVALID_INPUT_VALUE);

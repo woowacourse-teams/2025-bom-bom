@@ -42,25 +42,29 @@ public class BomiCatalog {
     /**
      * 착용한 아이템이 카탈로그에 있고, 제자리에 들어갔고, 기본 아이템이거나 보유한 것인지 검사한다.
      */
-    public void validate(BomiLook look, Set<Long> ownedItemIds) {
+    public void validate(Long memberId, BomiLook look, Set<Long> ownedItemIds) {
         look.equippedItemIds().forEach((slot, itemId) -> {
             BomiItem item = itemsById.get(itemId);
             if (item == null) {
                 throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)
+                        .addContext(ErrorContextKeys.MEMBER_ID, memberId)
                         .addContext("slot", slot)
                         .addContext("itemId", itemId)
                         .addContext("reason", "존재하지 않는 아이템입니다");
             }
             if (item.getSlot() != slot) {
                 throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)
+                        .addContext(ErrorContextKeys.MEMBER_ID, memberId)
                         .addContext("slot", slot)
                         .addContext("itemId", itemId)
                         .addContext("itemSlot", item.getSlot());
             }
             if (!item.isBasic() && !ownedItemIds.contains(itemId)) {
                 throw new CIllegalArgumentException(ErrorDetail.FORBIDDEN_RESOURCE)
+                        .addContext(ErrorContextKeys.MEMBER_ID, memberId)
+                        .addContext(ErrorContextKeys.OPERATION, "BomiCatalog.validate")
                         .addContext("itemId", itemId)
-                        .addContext("reason", "보유하지 않은 아이템입니다");
+                        .addContext("reason", "기본 아이템이 아니고 회원이 보유하지 않은 아이템입니다");
             }
         });
     }

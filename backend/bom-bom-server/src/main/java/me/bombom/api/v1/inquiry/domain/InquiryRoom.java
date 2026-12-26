@@ -29,7 +29,7 @@ public class InquiryRoom extends BaseEntity {
     @Column(length = 36)
     private String guestId;
 
-    @Column(nullable = false)
+    @Column
     private Long categoryId;
 
     @Column(nullable = false)

@@ -107,8 +107,9 @@ class InquiryRoomControllerTest {
     }
 
     @Test
-    void 카테고리가_없으면_채팅방을_생성할_수_없다() {
-        RestAssured.given()
+    @ResetsAcceptanceData
+    void 카테고리_없이도_채팅방을_생성한다() {
+        Map<String, Object> result = RestAssured.given()
                 .accept(ContentType.JSON)
                 .contentType(ContentType.JSON)
                 .header(AcceptanceTestHeaders.MEMBER_ID, 1)
@@ -116,7 +117,15 @@ class InquiryRoomControllerTest {
                 .when()
                 .post("/api/v1/inquiries/rooms")
                 .then()
-                .statusCode(400);
+                .statusCode(200)
+                .extract()
+                .jsonPath()
+                .getMap("$");
+
+        assertSoftly(softly -> {
+            softly.assertThat(result).containsEntry("categoryId", null);
+            softly.assertThat(result.get("status")).isEqualTo("UNCONFIRMED");
+        });
     }
 
     @Test

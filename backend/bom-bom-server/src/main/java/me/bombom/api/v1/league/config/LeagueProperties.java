@@ -13,6 +13,6 @@ import org.springframework.format.annotation.DateTimeFormat.ISO;
 @ConfigurationProperties("bombom.league")
 public record LeagueProperties(
 
-        @DefaultValue("2026-12-28") @DateTimeFormat(iso = ISO.DATE) LocalDate startDate
+        @DefaultValue("2026-12-21") @DateTimeFormat(iso = ISO.DATE) LocalDate startDate
 ) {
 }

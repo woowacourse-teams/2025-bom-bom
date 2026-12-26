@@ -279,9 +279,10 @@ public class ReadingService {
             lastMonth.getMonthValue(),
             previousRanks.rankedDate()
         );
-        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(
-            flatResults.stream().map(MonthlyReadingRankFlat::memberId).toList()
-        );
+        List<Long> memberIds = flatResults.stream()
+            .map(MonthlyReadingRankFlat::memberId)
+            .toList();
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
         List<MonthlyReadingRankResponse> monthlyRanking = MonthlyReadingRankResponse.of(
             flatResults,
             previousRanks,
@@ -322,9 +323,10 @@ public class ReadingService {
             lastMonth.getMonthValue(),
             previousRanks.rankedDate()
         );
-        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(
-            flatResults.stream().map(ContinueReadingRankFlat::memberId).toList()
-        );
+        List<Long> memberIds = flatResults.stream()
+            .map(ContinueReadingRankFlat::memberId)
+            .toList();
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
         List<ContinueReadingRankResponse> ranking = ContinueReadingRankResponse.of(flatResults, previousRanks, bomiLooks);
         LocalDateTime rankingUpdatedAt = readingSnapshotMetaService.getSnapshotAt(ReadingSnapshotType.CONTINUE);
         ZonedDateTime serverNow = getCurrentServerZoneDateTime(

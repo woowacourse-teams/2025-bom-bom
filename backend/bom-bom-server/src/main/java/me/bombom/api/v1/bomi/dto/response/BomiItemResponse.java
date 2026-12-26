@@ -35,7 +35,9 @@ public record BomiItemResponse(
                 item.getSlot(),
                 item.isBasic(),
                 item.isDefault(),
-                images.stream().map(BomiItemImageResponse::from).toList()
+                images.stream()
+                        .map(BomiItemImageResponse::from)
+                        .toList()
         );
     }
 }

@@ -39,7 +39,13 @@ public class BomiItem extends BaseEntity {
     private boolean isDefault;
 
     @Builder
-    public BomiItem(Long id, @NonNull String name, @NonNull BomiSlot slot, boolean isBasic, boolean isDefault) {
+    public BomiItem(
+            Long id,
+            @NonNull String name,
+            @NonNull BomiSlot slot,
+            boolean isBasic,
+            boolean isDefault
+    ) {
         this.id = id;
         this.name = name;
         this.slot = slot;

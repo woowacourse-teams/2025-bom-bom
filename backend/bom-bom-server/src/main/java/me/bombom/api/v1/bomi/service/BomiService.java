@@ -85,7 +85,10 @@ public class BomiService {
         }
         bomiRepository.findAllByMemberIdIn(memberIds)
                 .forEach(bomi -> looks.put(bomi.getMemberId(), bomi.getLook()));
-        if (looks.size() < memberIds.stream().distinct().count()) {
+        long distinctMemberCount = memberIds.stream()
+                .distinct()
+                .count();
+        if (looks.size() < distinctMemberCount) {
             fillDefaultLooks(looks, memberIds);
         }
         return looks;

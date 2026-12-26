@@ -15,6 +15,7 @@ public enum NotificationCategory {
     CHALLENGE_TODO_REMINDER(true, false, null),
     CHALLENGE_START(true, false, null),
     INQUIRY_MESSAGE_ARRIVAL(true, false, null),
+    LEAGUE_DEMOTION(true, false, null),
     ;
 
     private final boolean defaultSetting;

@@ -2,6 +2,8 @@ package me.bombom.api.v1.subscribe.repository;
 
 import java.util.List;
 import java.util.Optional;
+import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
+import me.bombom.api.v1.newsletter.dto.NewsletterBirthYearCount;
 import me.bombom.api.v1.subscribe.domain.Subscribe;
 import me.bombom.api.v1.subscribe.dto.response.SubscribedNewsletterResponse;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -33,6 +35,24 @@ public interface SubscribeRepository extends JpaRepository<Subscribe, Long> {
     List<SubscribedNewsletterResponse> findSubscribedByMemberId(
             @Param("memberId") Long memberId,
             @Param("language") String language
+    );
+
+    @Query("""
+            SELECT new me.bombom.api.v1.newsletter.dto.NewsletterBirthYearCount(
+                s.newsletterId,
+                COALESCE(YEAR(m.birthDate), 0),
+                COUNT(s.id)
+            )
+            FROM Subscribe s
+            JOIN Member m ON m.id = s.memberId
+            JOIN Newsletter n ON n.id = s.newsletterId
+            WHERE n.status = :status
+              AND m.provider <> :excludedProvider
+            GROUP BY s.newsletterId, COALESCE(YEAR(m.birthDate), 0)
+            """)
+    List<NewsletterBirthYearCount> countSubscribers(
+            @Param("status") NewsletterPublicationStatus status,
+            @Param("excludedProvider") String excludedProvider
     );
 
     boolean existsByMemberIdAndNewsletterId(Long memberId, Long newsletterId);

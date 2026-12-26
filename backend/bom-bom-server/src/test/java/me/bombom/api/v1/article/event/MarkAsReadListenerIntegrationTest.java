@@ -1,5 +1,6 @@
 package me.bombom.api.v1.article.event;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import java.time.LocalDateTime;
@@ -7,6 +8,9 @@ import java.util.concurrent.Executor;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.article.repository.ArticleRepository;
 import me.bombom.api.v1.article.repository.MarkAsReadEventLogRepository;
+import me.bombom.api.v1.league.domain.LeagueWeek;
+import me.bombom.api.v1.league.repository.LeagueMemberRepository;
+import me.bombom.api.v1.league.repository.LeagueWeekRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.api.v1.newsletter.domain.Category;
@@ -76,6 +80,12 @@ class MarkAsReadListenerIntegrationTest {
 
     @Autowired
     private StageRepository stageRepository;
+
+    @Autowired
+    private LeagueWeekRepository leagueWeekRepository;
+
+    @Autowired
+    private LeagueMemberRepository leagueMemberRepository;
 
     @Autowired
     @Qualifier("markAsReadExecutor")
@@ -182,7 +192,28 @@ class MarkAsReadListenerIntegrationTest {
     }
 
     @Test
+    void 이번_주_리그가_열려_있으면_리그에_참여하고_XP를_받는다() {
+        // given
+        LeagueWeek week = leagueWeekRepository.save(LeagueWeek.open(READ_AT.minusDays(1)));
+        Long todayArticleId = saveArticleArrivedAt(member, TODAY_ARTICLE_ARRIVED_AT);
+
+        // when
+        markAsReadListener.on(MarkAsReadEvent.of(member.getId(), todayArticleId, READ_AT, true));
+        markAsReadListener.on(MarkAsReadEvent.of(member.getId(), articleId, READ_AT.plusMinutes(5), true));
+
+        // then
+        awaitUntilAsserted(() -> assertThat(leagueMemberRepository.findByWeekIdAndMemberId(week.getId(), member.getId()))
+                .hasValueSatisfying(leagueMember -> assertSoftly(softly -> {
+                    softly.assertThat(leagueMember.getReadCount()).isEqualTo(2);
+                    softly.assertThat(leagueMember.getScore()).isEqualTo(3 + 10 + 10 + 10 + 5);
+                })));
+    }
+
+    @Test
     void 카운트_대상이_아닌_이벤트는_읽기_카운트_증가_안함() {
+        // given
+        leagueWeekRepository.save(LeagueWeek.open(READ_AT.minusDays(1)));
+
         // when
         markAsReadListener.on(MarkAsReadEvent.of(member.getId(), articleId, READ_AT, false));
 
@@ -192,6 +223,7 @@ class MarkAsReadListenerIntegrationTest {
         assertSoftly(softly -> {
             softly.assertThat(realtime.getCurrentCount()).isEqualTo(0);
             softly.assertThat(markAsReadEventLogRepository.count()).isZero();
+            softly.assertThat(leagueMemberRepository.count()).isZero();
         });
     }
 

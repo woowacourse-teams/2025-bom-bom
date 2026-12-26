@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import me.bombom.api.v1.reading.service.ContinueReadingShieldService;
+import me.bombom.api.v1.reading.service.DailyReadingRankService;
 import me.bombom.api.v1.reading.service.ReadingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,9 @@ class ReadingSchedulerTest {
     private ContinueReadingShieldService continueReadingShieldService;
 
     @Mock
+    private DailyReadingRankService dailyReadingRankService;
+
+    @Mock
     private Clock clock;
 
     @Test
@@ -47,6 +51,15 @@ class ReadingSchedulerTest {
         inOrder.verify(readingService, times(1)).resetContinueReadingCount();
         inOrder.verify(continueReadingShieldService, times(1)).resetMonthlyShieldsIfFirstDay();
         inOrder.verify(readingService, times(1)).resetTodayReadingCount();
+    }
+
+    @Test
+    void 하루_마감_스케줄러는_오늘_독서왕_순위를_저장한다() {
+        // when
+        readingScheduler.saveDailyReadingRank();
+
+        // then
+        verify(dailyReadingRankService, times(1)).saveTodayRanks();
     }
 
     @Test

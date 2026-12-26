@@ -3,8 +3,7 @@ package me.bombom.api.v1.badge.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import me.bombom.api.v1.badge.domain.BadgeGrade;
-import me.bombom.api.v1.reading.dto.MonthlyReadingRankFlat;
-import me.bombom.api.v1.reading.dto.ContinueReadingRankFlat;
+import me.bombom.api.v1.badge.dto.RepresentativeBadges;
 
 public record MonthlyRankingBadgeResponse(
 
@@ -18,23 +17,12 @@ public record MonthlyRankingBadgeResponse(
         int month
 ) {
 
-    public static MonthlyRankingBadgeResponse from(MonthlyReadingRankFlat flat) {
-        if (flat.hasRankingBadge()) {
+    public static MonthlyRankingBadgeResponse from(RepresentativeBadges badges) {
+        if (badges.hasRankingBadge()) {
             return new MonthlyRankingBadgeResponse(
-                    BadgeGrade.valueOf(flat.rankingBadgeGrade()),
-                    flat.rankingBadgeYear(),
-                    flat.rankingBadgeMonth()
-            );
-        }
-        return null;
-    }
-
-    public static MonthlyRankingBadgeResponse from(ContinueReadingRankFlat flat) {
-        if (flat.hasRankingBadge()) {
-            return new MonthlyRankingBadgeResponse(
-                    BadgeGrade.valueOf(flat.rankingBadgeGrade()),
-                    flat.rankingBadgeYear(),
-                    flat.rankingBadgeMonth()
+                    BadgeGrade.valueOf(badges.rankingBadgeGrade()),
+                    badges.rankingBadgeYear(),
+                    badges.rankingBadgeMonth()
             );
         }
         return null;

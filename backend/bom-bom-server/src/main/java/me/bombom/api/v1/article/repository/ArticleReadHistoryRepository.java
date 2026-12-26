@@ -5,7 +5,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.article.domain.ArticleReadHistory;
+import me.bombom.api.v1.league.dto.LeagueKeptWeek;
+import me.bombom.api.v1.league.dto.LeaguePlacementCandidate;
+import me.bombom.api.v1.league.dto.LeagueRead;
 import me.bombom.api.v1.member.dto.CategoryReadCount;
+import me.bombom.api.v1.newsletter.dto.NewsletterBirthYearCount;
 import me.bombom.api.v1.reading.dto.DailyReadCount;
 import me.bombom.api.v1.reading.dto.FrequentReadNewsletter;
 import me.bombom.api.v1.reading.dto.ReadCountComparison;
@@ -114,6 +118,81 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
             @Param("limit") int limit
+    );
+
+    @Query("""
+            SELECT new me.bombom.api.v1.newsletter.dto.NewsletterBirthYearCount(
+                h.newsletterId,
+                COALESCE(YEAR(m.birthDate), 0),
+                COUNT(h.id)
+            )
+            FROM ArticleReadHistory h
+            JOIN Member m ON m.id = h.memberId
+            WHERE h.articleId >= :startId
+              AND h.articleId < :endId
+            GROUP BY h.newsletterId, COALESCE(YEAR(m.birthDate), 0)
+            """)
+    List<NewsletterBirthYearCount> countNewsletterReads(
+            @Param("startId") long startId,
+            @Param("endId") long endId
+    );
+
+    @Query("""
+            SELECT new me.bombom.api.v1.league.dto.LeaguePlacementCandidate(
+                h.memberId,
+                COUNT(h.id),
+                COALESCE(c.dayCount, 0)
+            )
+            FROM ArticleReadHistory h
+            JOIN Member m ON m.id = h.memberId
+            LEFT JOIN ContinueReadingRealtime c ON c.memberId = h.memberId
+            WHERE h.readAt >= :start
+              AND h.readAt < :end
+              AND m.roleId = :roleId
+              AND m.provider <> :excludedProvider
+            GROUP BY h.memberId, c.dayCount
+            """)
+    List<LeaguePlacementCandidate> findLeaguePlacementCandidates(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("roleId") Long roleId,
+            @Param("excludedProvider") String excludedProvider
+    );
+
+    @Query(value = """
+            SELECT
+                h.member_id AS memberId,
+                (DATEDIFF(:weekStartDate, h.read_at) - 1) DIV 7 AS weeksAgo
+            FROM article_read_history h
+            WHERE h.read_at < :weekStartDate
+            GROUP BY h.member_id, weeksAgo
+            HAVING COUNT(DISTINCT DATE(h.read_at)) >= :readDays
+            """, nativeQuery = true)
+    List<LeagueKeptWeek> findLeagueKeptWeeksBefore(
+            @Param("weekStartDate") LocalDate weekStartDate,
+            @Param("readDays") int readDays
+    );
+
+    @Query("""
+            SELECT new me.bombom.api.v1.league.dto.LeagueRead(
+                h.memberId,
+                h.readAt,
+                a.arrivedDateTime
+            )
+            FROM ArticleReadHistory h
+            JOIN Member m ON m.id = h.memberId
+            LEFT JOIN Article a ON a.id = h.articleId
+            WHERE h.readAt >= :start
+              AND h.readAt < :end
+              AND m.roleId = :roleId
+              AND m.provider <> :excludedProvider
+            ORDER BY h.readAt, h.id
+            """)
+    List<LeagueRead> findLeagueReads(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("roleId") Long roleId,
+            @Param("excludedProvider") String excludedProvider
     );
 
     @Modifying

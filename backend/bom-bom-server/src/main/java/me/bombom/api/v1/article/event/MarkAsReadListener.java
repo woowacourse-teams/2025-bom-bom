@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.repository.MarkAsReadEventLogRepository;
 import me.bombom.api.v1.article.service.ArticleService;
 import me.bombom.api.v1.common.DiscordWebhookNotifier;
+import me.bombom.api.v1.league.service.LeagueReadService;
 import me.bombom.api.v1.pet.service.PetService;
 import me.bombom.api.v1.reading.service.ReadingService;
 import org.springframework.dao.TransientDataAccessException;
@@ -26,6 +27,7 @@ public class MarkAsReadListener {
     private final ArticleService articleService;
     private final ReadingService readingService;
     private final PetService petService;
+    private final LeagueReadService leagueReadService;
     private final MarkAsReadEventLogRepository markAsReadEventLogRepository;
     private final DiscordWebhookNotifier discordWebhookNotifier;
 
@@ -55,6 +57,7 @@ public class MarkAsReadListener {
         boolean isTodayArticle = articleService.isArrivedToday(event.articleId(), event.memberId(), event.readAt().toLocalDate());
         updateReadingCount(event, isTodayArticle);
         updatePetScore(event, isTodayArticle);
+        updateLeagueXp(event, isTodayArticle);
     }
 
     @Recover
@@ -84,6 +87,15 @@ public class MarkAsReadListener {
         } catch (Exception e) {
             // 펫 경험치는 부가 기능이므로 실패해도 읽기 카운트/토큰 차감은 유지
             log.error("아티클 점수 추가 실패 - memberId={}", event.memberId(), e);
+        }
+    }
+
+    private void updateLeagueXp(MarkAsReadEvent event, boolean isTodayArticle) {
+        try {
+            leagueReadService.recordRead(event.memberId(), event.readAt(), isTodayArticle);
+        } catch (Exception e) {
+            // 리그 XP도 부가 기능이므로 실패해도 읽기 카운트/토큰 차감은 유지
+            log.error("리그 XP 추가 실패 - memberId={}, articleId={}", event.memberId(), event.articleId(), e);
         }
     }
 }

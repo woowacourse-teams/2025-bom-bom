@@ -30,6 +30,7 @@ CREATE TABLE inquiry_ai_workflow (
     room_id BIGINT NOT NULL,
     trigger_message_id BIGINT NOT NULL,
     status VARCHAR(20) NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
     session_url VARCHAR(255) NULL,
     category_id BIGINT NULL,
     assignee_id BIGINT NULL,

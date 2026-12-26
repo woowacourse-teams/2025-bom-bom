@@ -34,7 +34,8 @@ public class NotificationStatsQueryRepository {
             NotificationCategory.ARTICLE, "ArticleArrivalNotification",
             NotificationCategory.CHALLENGE_START, "ChallengeStartNotification",
             NotificationCategory.CHALLENGE_TODO_REMINDER, "ChallengeTodoReminderNotification",
-            NotificationCategory.INQUIRY_MESSAGE_ARRIVAL, "InquiryMessageArrivalNotification"
+            NotificationCategory.INQUIRY_MESSAGE_ARRIVAL, "InquiryMessageArrivalNotification",
+            NotificationCategory.LEAGUE_DEMOTION, "LeagueDemotionNotification"
     );
 
     /**

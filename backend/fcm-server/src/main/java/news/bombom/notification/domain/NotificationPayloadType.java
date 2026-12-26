@@ -12,5 +12,6 @@ public enum NotificationPayloadType {
     EVENT,
     CHALLENGE_START,
     INQUIRY_MESSAGE_ARRIVAL,
+    LEAGUE_DEMOTION,
     DEFAULT
 }

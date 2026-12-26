@@ -1,6 +1,7 @@
 package me.bombom.api.v1.reading.repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.reading.domain.MonthlyReadingRankHistory;
@@ -28,6 +29,19 @@ public interface MonthlyReadingRankHistoryRepository extends JpaRepository<Month
             @Param("memberId") Long memberId,
             @Param("period") LocalDate period,
             Pageable pageable
+    );
+
+    @Query("""
+            SELECT h
+            FROM MonthlyReadingRankHistory h
+            WHERE h.memberId IN :memberIds
+              AND h.period BETWEEN :firstPeriod AND :lastPeriod
+              AND h.readCount > 0
+            """)
+    List<MonthlyReadingRankHistory> findAllRead(
+            @Param("memberIds") Collection<Long> memberIds,
+            @Param("firstPeriod") LocalDate firstPeriod,
+            @Param("lastPeriod") LocalDate lastPeriod
     );
 
     @Modifying

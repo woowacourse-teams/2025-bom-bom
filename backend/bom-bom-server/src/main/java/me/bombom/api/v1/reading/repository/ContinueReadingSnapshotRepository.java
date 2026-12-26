@@ -1,5 +1,6 @@
 package me.bombom.api.v1.reading.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.reading.domain.ContinueReadingSnapshot;
@@ -45,7 +46,9 @@ public interface ContinueReadingSnapshotRepository extends JpaRepository<Continu
                 cb_latest.badge_grade AS challengeBadgeGrade,
                 cb_latest.challenge_name AS challengeBadgeName,
                 cb_latest.challenge_generation AS challengeBadgeGeneration,
-                sb_latest.streak_day_count AS streakDayCount
+                sb_latest.streak_day_count AS streakDayCount,
+                ml.tier AS leagueTier,
+                pr.rank_order AS previousRank
             FROM (
                 SELECT
                     rs.member_id,
@@ -78,13 +81,18 @@ public interface ContinueReadingSnapshotRepository extends JpaRepository<Continu
                 sb.created_at DESC
                 LIMIT 1
             ) sb_latest ON true
+            LEFT JOIN member_league ml ON ml.member_id = ranked.member_id
+            LEFT JOIN daily_reading_rank pr ON pr.member_id = ranked.member_id
+                AND pr.ranking_type = 'CONTINUE'
+                AND pr.ranked_date = :previousRankedDate
             ORDER BY ranked.rank_order, ranked.nickname
             LIMIT :limit
             """, nativeQuery = true)
     List<ContinueReadingRankFlat> findContinueReadingRanking(
             @Param("limit") int limit,
             @Param("lastMonthYear") int lastMonthYear,
-            @Param("lastMonthValue") int lastMonthValue
+            @Param("lastMonthValue") int lastMonthValue,
+            @Param("previousRankedDate") LocalDate previousRankedDate
     );
 
     @Query(value = """
@@ -98,7 +106,9 @@ public interface ContinueReadingSnapshotRepository extends JpaRepository<Continu
                 cb_latest.badge_grade AS challengeBadgeGrade,
                 cb_latest.challenge_name AS challengeBadgeName,
                 cb_latest.challenge_generation AS challengeBadgeGeneration,
-                sb_latest.streak_day_count AS streakDayCount
+                sb_latest.streak_day_count AS streakDayCount,
+                ml.tier AS leagueTier,
+                CAST(NULL AS SIGNED) AS previousRank
             FROM continue_reading_snapshot rs
             JOIN member m ON rs.member_id = m.id
             LEFT JOIN badge rb ON rb.member_id = rs.member_id
@@ -122,6 +132,7 @@ public interface ContinueReadingSnapshotRepository extends JpaRepository<Continu
                 sb.created_at DESC
                 LIMIT 1
             ) sb_latest ON true
+            LEFT JOIN member_league ml ON ml.member_id = rs.member_id
             WHERE rs.member_id = :memberId
             """, nativeQuery = true)
     Optional<ContinueReadingRankFlat> findMemberContinueReadingRanking(

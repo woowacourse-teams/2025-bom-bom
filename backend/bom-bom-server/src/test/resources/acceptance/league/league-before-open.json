@@ -1,0 +1,17 @@
+{
+  "member": [
+    {
+      "id": 1,
+      "provider": "google",
+      "provider_id": "league-1",
+      "email": "league1@bombom.news",
+      "nickname": "봄봄이",
+      "gender": "NONE",
+      "role_id": 1
+    }
+  ],
+  "member_league": [],
+  "league_member": [],
+  "league_group": [],
+  "league_week": []
+}

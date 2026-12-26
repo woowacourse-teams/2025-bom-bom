@@ -19,7 +19,9 @@ import me.bombom.api.v1.reading.domain.StreakPeriod;
 import me.bombom.api.v1.reading.dto.response.RecentContinueReadingResponse;
 import me.bombom.api.v1.reading.dto.response.ContinueReadingRankingResponse;
 import me.bombom.api.v1.reading.dto.response.MemberContinueReadingRankResponse;
+import me.bombom.api.v1.reading.dto.response.RookieReadingRankingResponse;
 import me.bombom.api.v1.reading.dto.response.WeeklyGoalCountResponse;
+import me.bombom.api.v1.reading.dto.response.YearlyReadingRankingResponse;
 import org.springframework.web.bind.annotation.RequestParam;
 
 @Tag(name = "Reading", description = "읽기 정보 관련 API")
@@ -31,6 +33,8 @@ public interface ReadingControllerApi {
     String DEFAULT_STREAK_DAYS = "7";
     String STREAK_DAYS_RANGE_MESSAGE =
             "days는 " + StreakPeriod.MIN_DAYS + " 이상 " + StreakPeriod.MAX_DAYS + " 이하의 값이어야 합니다.";
+    int MAX_RANKING_LIMIT = 100;
+    String RANKING_LIMIT_MESSAGE = "limit는 " + MAX_RANKING_LIMIT + " 이하의 값이어야 합니다.";
 
     @Operation(summary = "읽기 정보 조회", description = "현재 사용자의 주간/오늘/연속 읽기 정보를 조회합니다.")
     @ApiResponses({
@@ -70,6 +74,45 @@ public interface ReadingControllerApi {
     })
     ContinueReadingRankingResponse getContinueReadingRank(
             @Parameter(description = "최대 조회 개수 (예: ?limit=10)") @RequestParam @Positive(message = "limit는 1 이상의 값이어야 합니다.") int limit
+    );
+
+    @Operation(
+            summary = "루키 독서왕 조회",
+            description = """
+                    가입한 지 60일 이내인 회원만 가입한 날부터 읽은 수로 순위를 매깁니다. 하나도 읽지 않은 회원은 빠집니다.
+                    가입한 날을 1일째로 세어 60일째까지 포함합니다. 저장된 순위가 아니라 실시간 값입니다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "루키 독서왕 조회 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 값 (limit는 1 이상 100 이하)", content = @Content),
+    })
+    RookieReadingRankingResponse getRookieReadingRank(
+            @Parameter(description = "최대 조회 개수 (예: ?limit=10)")
+            @RequestParam
+            @Positive(message = "limit는 1 이상의 값이어야 합니다.")
+            @Max(value = MAX_RANKING_LIMIT, message = RANKING_LIMIT_MESSAGE)
+            int limit
+    );
+
+    @Operation(
+            summary = "연간 독서왕 조회",
+            description = """
+                    올해 1월 1일부터 지금까지 읽은 수로 순위를 매깁니다. 하나도 읽지 않은 회원은 빠집니다.
+                    1월에는 올해 기록이 거의 없으므로 확정된 지난해 결과를 반환하며, 이때 isClosed가 true입니다.
+                    bestMonthlyRank는 마감한 달의 이달의 독서왕 순위 중 가장 높은 순위입니다. 기록은 2026년 6월부터 있습니다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "연간 독서왕 조회 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 값 (limit는 1 이상 100 이하)", content = @Content),
+    })
+    YearlyReadingRankingResponse getYearlyReadingRank(
+            @Parameter(description = "최대 조회 개수 (예: ?limit=10)")
+            @RequestParam
+            @Positive(message = "limit는 1 이상의 값이어야 합니다.")
+            @Max(value = MAX_RANKING_LIMIT, message = RANKING_LIMIT_MESSAGE)
+            int limit
     );
 
     @Operation(summary = "나의 월간 순위 조회", description = "저장된 rank 기반으로 나의 순위와 총 랭킹 참여자 수를 반환합니다.")

@@ -5,6 +5,7 @@ import java.util.List;
 import me.bombom.api.v1.article.domain.Article;
 import me.bombom.api.v1.article.dto.response.ArticleCountPerNewsletterResponse;
 import me.bombom.api.v1.challenge.dto.response.ChallengeCommentCandidateArticleResponse;
+import me.bombom.api.v1.newsletter.dto.DailyFirstArticle;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -19,6 +20,17 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, CustomA
     void bulkDeleteAllByMemberId(Long memberId);
 
     long countByIdInAndMemberId(List<Long> ids, Long memberId);
+
+    @Query("""
+            SELECT new me.bombom.api.v1.newsletter.dto.DailyFirstArticle(
+                cast(a.arrivedDateTime as LocalDate),
+                MIN(a.id)
+            )
+            FROM Article a
+            WHERE a.arrivedDateTime >= :start
+            GROUP BY cast(a.arrivedDateTime as LocalDate)
+            """)
+    List<DailyFirstArticle> findDailyFirstArticles(@Param("start") LocalDateTime start);
 
     @Modifying(clearAutomatically = true)
     @Query("DELETE FROM Article a WHERE a.id IN :ids AND a.memberId = :memberId")

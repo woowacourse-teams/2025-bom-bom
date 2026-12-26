@@ -1,0 +1,371 @@
+{
+  "member": [
+    {
+      "id": 1,
+      "provider": "google",
+      "provider_id": "league-1",
+      "email": "league1@bombom.news",
+      "nickname": "밤의서재",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 2,
+      "provider": "google",
+      "provider_id": "league-2",
+      "email": "league2@bombom.news",
+      "nickname": "출근길리더",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 3,
+      "provider": "google",
+      "provider_id": "league-3",
+      "email": "league3@bombom.news",
+      "nickname": "활자중독",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 4,
+      "provider": "google",
+      "provider_id": "league-4",
+      "email": "league4@bombom.news",
+      "nickname": "정보수집가",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 5,
+      "provider": "google",
+      "provider_id": "league-5",
+      "email": "league5@bombom.news",
+      "nickname": "모닝커피",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 6,
+      "provider": "google",
+      "provider_id": "league-6",
+      "email": "league6@bombom.news",
+      "nickname": "봄봄이",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 7,
+      "provider": "google",
+      "provider_id": "league-7",
+      "email": "league7@bombom.news",
+      "nickname": "한줄요약",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 8,
+      "provider": "google",
+      "provider_id": "league-8",
+      "email": "league8@bombom.news",
+      "nickname": "주말정독",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 9,
+      "provider": "google",
+      "provider_id": "league-9",
+      "email": "league9@bombom.news",
+      "nickname": "새벽독서",
+      "gender": "NONE",
+      "role_id": 1
+    },
+    {
+      "id": 10,
+      "provider": "google",
+      "provider_id": "league-10",
+      "email": "league10@bombom.news",
+      "nickname": "첫구독",
+      "gender": "NONE",
+      "role_id": 1
+    }
+  ],
+  "stage": [
+    {
+      "id": 1,
+      "level": 1,
+      "required_score": 0
+    },
+    {
+      "id": 2,
+      "level": 2,
+      "required_score": 50
+    }
+  ],
+  "pet": [
+    {
+      "id": 1,
+      "member_id": 1,
+      "stage_id": 2,
+      "current_score": 60,
+      "is_attended": false
+    },
+    {
+      "id": 6,
+      "member_id": 6,
+      "stage_id": 1,
+      "current_score": 0,
+      "is_attended": false
+    }
+  ],
+  "badge": [
+    {
+      "id": 1,
+      "member_id": 6,
+      "badge_category": "RANKING",
+      "badge_grade": "GOLD",
+      "period_year": 2026,
+      "period_month": 11
+    },
+    {
+      "id": 2,
+      "member_id": 6,
+      "badge_category": "STREAK",
+      "streak_day_count": 100,
+      "created_at": "2026-12-01T00:00:00"
+    },
+    {
+      "id": 3,
+      "member_id": 1,
+      "badge_category": "RANKING",
+      "badge_grade": "SILVER",
+      "period_year": 2026,
+      "period_month": 10
+    }
+  ],
+  "league_week": [
+    {
+      "id": 1,
+      "start_date": "2026-12-21",
+      "opened_at": "2026-12-21 00:00:20.000000",
+      "settled_at": "2026-12-28 00:00:20.000000"
+    },
+    {
+      "id": 2,
+      "start_date": "2026-12-28",
+      "opened_at": "2026-12-28 00:00:20.000000"
+    }
+  ],
+  "league_group": [
+    {
+      "id": 5,
+      "week_id": 1,
+      "tier": "SILVER",
+      "group_no": 1
+    },
+    {
+      "id": 1,
+      "week_id": 1,
+      "tier": "SILVER",
+      "group_no": 3
+    },
+    {
+      "id": 2,
+      "week_id": 2,
+      "tier": "DIAMOND",
+      "group_no": 1
+    },
+    {
+      "id": 3,
+      "week_id": 2,
+      "tier": "GOLD",
+      "group_no": 1
+    },
+    {
+      "id": 4,
+      "week_id": 2,
+      "tier": "GOLD",
+      "group_no": 2
+    }
+  ],
+  "league_member": [
+    {
+      "id": 1,
+      "week_id": 1,
+      "member_id": 6,
+      "group_id": 1,
+      "score": 420,
+      "read_count": 9,
+      "daily_read_counts": "3330000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-23 09:00:00.000000",
+      "final_rank": 2,
+      "result": "PROMOTED"
+    },
+    {
+      "id": 11,
+      "week_id": 2,
+      "member_id": 1,
+      "group_id": 4,
+      "score": 200,
+      "read_count": 8,
+      "daily_read_counts": "3320000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-30 08:00:00.000000"
+    },
+    {
+      "id": 12,
+      "week_id": 2,
+      "member_id": 2,
+      "group_id": 4,
+      "score": 130,
+      "read_count": 5,
+      "daily_read_counts": "2210000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-30 08:10:00.000000"
+    },
+    {
+      "id": 13,
+      "week_id": 2,
+      "member_id": 3,
+      "group_id": 4,
+      "score": 60,
+      "read_count": 2,
+      "daily_read_counts": "0200000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-29 09:00:00.000000"
+    },
+    {
+      "id": 14,
+      "week_id": 2,
+      "member_id": 4,
+      "group_id": 4,
+      "score": 60,
+      "read_count": 3,
+      "daily_read_counts": "1200000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-30 09:00:00.000000"
+    },
+    {
+      "id": 15,
+      "week_id": 2,
+      "member_id": 5,
+      "group_id": 4,
+      "score": 60,
+      "read_count": 3,
+      "daily_read_counts": "1200000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-29 09:00:00.000000"
+    },
+    {
+      "id": 16,
+      "week_id": 2,
+      "member_id": 6,
+      "group_id": 4,
+      "score": 70,
+      "read_count": 2,
+      "daily_read_counts": "1100000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-29 21:00:00.000000"
+    },
+    {
+      "id": 17,
+      "week_id": 2,
+      "member_id": 7,
+      "group_id": 4,
+      "score": 3,
+      "read_count": 0,
+      "daily_read_counts": "0000000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-30 07:00:00.000000"
+    },
+    {
+      "id": 18,
+      "week_id": 2,
+      "member_id": 8,
+      "group_id": 4,
+      "score": 0,
+      "read_count": 0,
+      "daily_read_counts": "0000000",
+      "visit_mask": 0,
+      "reached_at": "2026-12-28 00:00:00.000000"
+    },
+    {
+      "id": 19,
+      "week_id": 2,
+      "member_id": 9,
+      "group_id": 2,
+      "score": 350,
+      "read_count": 9,
+      "daily_read_counts": "3330000",
+      "visit_mask": 7,
+      "reached_at": "2026-12-30 08:00:00.000000"
+    }
+  ],
+  "member_league": [
+    {
+      "id": 1,
+      "member_id": 1,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 2,
+      "member_id": 2,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 3,
+      "member_id": 3,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 4,
+      "member_id": 4,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 5,
+      "member_id": 5,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 6,
+      "member_id": 6,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 3
+    },
+    {
+      "id": 7,
+      "member_id": 7,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 8,
+      "member_id": 8,
+      "tier": "GOLD",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    },
+    {
+      "id": 9,
+      "member_id": 9,
+      "tier": "DIAMOND",
+      "idle_weeks": 0,
+      "keep_weeks": 0
+    }
+  ]
+}

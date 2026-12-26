@@ -1,5 +1,7 @@
 package me.bombom.api.v1.reading.dto;
 
+import me.bombom.api.v1.badge.dto.RepresentativeBadges;
+
 public record ContinueReadingRankFlat(
 
         String nickname,
@@ -11,18 +13,8 @@ public record ContinueReadingRankFlat(
         String challengeBadgeGrade,
         String challengeBadgeName,
         Integer challengeBadgeGeneration,
-        Integer streakDayCount
-) {
-
-    public boolean hasRankingBadge() {
-        return rankingBadgeGrade != null && rankingBadgeYear != null && rankingBadgeMonth != null;
-    }
-
-    public boolean hasChallengeBadge() {
-        return challengeBadgeGrade != null && challengeBadgeName != null && challengeBadgeGeneration != null;
-    }
-
-    public boolean hasStreakBadge() {
-        return streakDayCount != null;
-    }
+        Integer streakDayCount,
+        String leagueTier,
+        Long previousRank
+) implements RepresentativeBadges {
 }

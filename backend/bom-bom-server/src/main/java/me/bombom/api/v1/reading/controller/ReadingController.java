@@ -15,8 +15,11 @@ import me.bombom.api.v1.reading.domain.StreakPeriod;
 import me.bombom.api.v1.reading.dto.response.RecentContinueReadingResponse;
 import me.bombom.api.v1.reading.dto.response.ContinueReadingRankingResponse;
 import me.bombom.api.v1.reading.dto.response.MemberContinueReadingRankResponse;
+import me.bombom.api.v1.reading.dto.response.RookieReadingRankingResponse;
 import me.bombom.api.v1.reading.dto.response.WeeklyGoalCountResponse;
+import me.bombom.api.v1.reading.dto.response.YearlyReadingRankingResponse;
 import me.bombom.api.v1.reading.service.ContinueReadingRecentService;
+import me.bombom.api.v1.reading.service.ReadingRankingService;
 import me.bombom.api.v1.reading.service.ReadingService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +36,7 @@ public class ReadingController implements ReadingControllerApi{
 
     private final ReadingService readingService;
     private final ContinueReadingRecentService continueReadingRecentService;
+    private final ReadingRankingService readingRankingService;
 
     @Override
     @PatchMapping("/progress/week/goal")
@@ -60,6 +64,28 @@ public class ReadingController implements ReadingControllerApi{
             @RequestParam @Positive(message = "limit는 1 이상의 값이어야 합니다.") int limit
     ) {
         return readingService.getContinueReadingRank(limit);
+    }
+
+    @Override
+    @GetMapping("/rookie/rank")
+    public RookieReadingRankingResponse getRookieReadingRank(
+            @RequestParam
+            @Positive(message = "limit는 1 이상의 값이어야 합니다.")
+            @Max(value = MAX_RANKING_LIMIT, message = RANKING_LIMIT_MESSAGE)
+            int limit
+    ) {
+        return readingRankingService.getRookieReadingRank(limit);
+    }
+
+    @Override
+    @GetMapping("/year/rank")
+    public YearlyReadingRankingResponse getYearlyReadingRank(
+            @RequestParam
+            @Positive(message = "limit는 1 이상의 값이어야 합니다.")
+            @Max(value = MAX_RANKING_LIMIT, message = RANKING_LIMIT_MESSAGE)
+            int limit
+    ) {
+        return readingRankingService.getYearlyReadingRank(limit);
     }
 
     @Override

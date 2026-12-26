@@ -1,6 +1,7 @@
 package me.bombom.api.v1.league.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
@@ -12,6 +13,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.league.domain.LeagueGroup;
 import me.bombom.api.v1.league.domain.LeagueMember;
@@ -29,6 +32,7 @@ import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @IntegrationTest
 class LeagueReadServiceTest {
@@ -58,6 +62,9 @@ class LeagueReadServiceTest {
 
     @Autowired
     private MemberRepository memberRepository;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     private LeagueWeek week;
 
@@ -152,6 +159,27 @@ class LeagueReadServiceTest {
         leagueReadService.recordRead(member.getId(), READ_AT, true);
 
         assertThat(leagueMemberRepository.count()).isZero();
+    }
+
+    @Test
+    void 새_주를_여는_중에_읽으면_다_열릴_때까지_기다렸다가_XP를_받는다() throws Exception {
+        Member member = createMember();
+        LocalDateTime openedAt = OPENED_AT.plusWeeks(1);
+
+        try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+            Future<?> read = transactionTemplate.execute(status -> {
+                week = leagueWeekRepository.save(LeagueWeek.open(openedAt));
+                Future<?> submitted = executor.submit(
+                        () -> leagueReadService.recordRead(member.getId(), openedAt.plusSeconds(1), true)
+                );
+                assertThatThrownBy(() -> submitted.get(500, TimeUnit.MILLISECONDS))
+                        .isInstanceOf(TimeoutException.class);
+                return submitted;
+            });
+            read.get();
+        }
+
+        assertThat(findLeagueMember(member).getScore()).isEqualTo(3 + 10 + 10 + 5);
     }
 
     @Test

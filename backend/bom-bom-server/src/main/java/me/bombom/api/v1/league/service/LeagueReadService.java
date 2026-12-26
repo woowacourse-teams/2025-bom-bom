@@ -3,8 +3,6 @@ package me.bombom.api.v1.league.service;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
-import me.bombom.api.v1.league.domain.LeagueWeek;
-import me.bombom.api.v1.league.repository.LeagueWeekRepository;
 import org.springframework.stereotype.Service;
 
 /**
@@ -14,7 +12,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class LeagueReadService {
 
-    private final LeagueWeekRepository leagueWeekRepository;
+    private final LeagueWeekService leagueWeekService;
     private final LeagueJoinService leagueJoinService;
     private final LeagueXpService leagueXpService;
 
@@ -26,9 +24,7 @@ public class LeagueReadService {
             LocalDateTime readAt,
             boolean arrivalDay
     ) {
-        Optional<Long> weekId = leagueWeekRepository.findByStartDate(LeagueWeek.startDateOf(readAt.toLocalDate()))
-                .filter(week -> week.accepts(readAt))
-                .map(LeagueWeek::getId);
+        Optional<Long> weekId = leagueWeekService.findWeekIdAccepting(readAt);
         if (weekId.isEmpty() || leagueXpService.addReadXp(weekId.get(), memberId, readAt, arrivalDay)) {
             return;
         }

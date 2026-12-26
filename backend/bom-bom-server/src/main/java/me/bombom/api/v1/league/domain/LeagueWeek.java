@@ -39,7 +39,7 @@ public class LeagueWeek extends BaseEntity {
     @Column(nullable = false)
     private LocalDate startDate;
 
-    // 조 편성을 마친 시각. 이 시각 전의 읽기는 편성하면서 한 번에 반영한다
+    // 주를 연 시각. 이 시각 전의 읽기는 조를 편성하면서 한 번에 반영한다
     @Column(nullable = false)
     private LocalDateTime openedAt;
 
@@ -90,6 +90,10 @@ public class LeagueWeek extends BaseEntity {
      */
     public boolean accepts(@NonNull LocalDateTime readAt) {
         return settledAt == null && !readAt.isBefore(openedAt);
+    }
+
+    public void changeOpenedAt(@NonNull LocalDateTime openedAt) {
+        this.openedAt = openedAt;
     }
 
     public void settle(@NonNull LocalDateTime now) {

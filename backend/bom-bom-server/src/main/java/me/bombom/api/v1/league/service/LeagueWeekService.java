@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +30,8 @@ import me.bombom.api.v1.league.repository.LeagueMemberRepository;
 import me.bombom.api.v1.league.repository.LeagueWeekRepository;
 import me.bombom.api.v1.member.domain.Member;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -50,7 +53,10 @@ public class LeagueWeekService {
     private final LeagueProperties leagueProperties;
     private final Clock clock;
 
-    @Transactional
+    /**
+     * READ_COMMITTED라야 마감과 편성을 하는 동안 읽은 기록도 {@link #applyEarlyReads}에서 보인다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void openThisWeekIfAbsent() {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate startDate = LeagueWeek.startDateOf(now.toLocalDate());
@@ -61,10 +67,31 @@ public class LeagueWeekService {
         List<LeagueEntrant> entrants = leagueWeekRepository.findTopByOrderByStartDateDesc()
                 .map(lastWeek -> leagueSettlementService.settle(lastWeek, now))
                 .orElseGet(() -> leaguePlacementService.placeFirstWeek(startDate));
-        LeagueWeek week = leagueWeekRepository.save(LeagueWeek.open(now));
+        LeagueWeek week = openWeek(now);
         List<LeagueMember> leagueMembers = assignGroups(week, entrants);
         applyEarlyReads(week, leagueMembers);
         log.info("리그 주 열기 완료 - startDate={}, members={}", startDate, leagueMembers.size());
+    }
+
+    /**
+     * 이 시각의 읽기를 받을 이번 주. 주를 여는 중이면 다 열릴 때까지 기다린다. 기다리지 않고 지나치면 주를 연 시각 뒤의
+     * 읽기는 편성할 때도 모으지 않으므로 XP를 받지 못한다. 잠금을 오래 쥐지 않도록 조회만 하는 짧은 트랜잭션으로 둔다.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Optional<Long> findWeekIdAccepting(LocalDateTime readAt) {
+        return leagueWeekRepository.findByStartDateForShare(LeagueWeek.startDateOf(readAt.toLocalDate()))
+                .filter(week -> week.accepts(readAt))
+                .map(LeagueWeek::getId);
+    }
+
+    /**
+     * 주를 저장한 뒤로는 새 읽기가 {@link #findWeekIdAccepting}에서 기다린다. 그래서 연 시각을 저장한 다음에 정하면,
+     * 그 전에 주를 찾지 못하고 지나간 읽기는 모두 연 시각보다 앞서 {@link #applyEarlyReads}가 빠짐없이 모은다.
+     */
+    private LeagueWeek openWeek(LocalDateTime now) {
+        LeagueWeek week = leagueWeekRepository.save(LeagueWeek.open(now));
+        week.changeOpenedAt(LocalDateTime.now(clock));
+        return week;
     }
 
     private List<LeagueMember> assignGroups(LeagueWeek week, List<LeagueEntrant> entrants) {

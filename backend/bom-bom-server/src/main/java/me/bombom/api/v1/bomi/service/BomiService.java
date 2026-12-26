@@ -116,6 +116,9 @@ public class BomiService {
         }
     }
 
+    /**
+     * TODO: 아이템이 수백 개 이상으로 늘면 요청마다 카탈로그 전체(getItems는 이미지까지)를 읽지 않도록 바꾼다.
+     */
     private BomiCatalog loadCatalog() {
         return new BomiCatalog(bomiItemRepository.findAll());
     }

@@ -7,6 +7,7 @@ import news.bombom.article.service.ArticleArrivalNotificationProcessor;
 import news.bombom.challenge.service.ChallengeStartNotificationProcessor;
 import news.bombom.challenge.service.ChallengeTodoReminderNotificationProcessor;
 import news.bombom.inquiry.service.InquiryMessageArrivalNotificationProcessor;
+import news.bombom.league.service.LeagueDemotionNotificationProcessor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,7 @@ public class NotificationScheduler {
     private final ChallengeTodoReminderNotificationProcessor challengeProcessor;
     private final ChallengeStartNotificationProcessor challengeStartProcessor;
     private final InquiryMessageArrivalNotificationProcessor inquiryMessageArrivalProcessor;
+    private final LeagueDemotionNotificationProcessor leagueDemotionProcessor;
 
     @Scheduled(fixedDelay = 30000)
     public void processPendingNotifications() {
@@ -65,6 +67,17 @@ public class NotificationScheduler {
             challengeStartProcessor.processPendingNotifications(now);
         } catch (Exception e) {
             log.error("Processor 실행 중 오류 발생: type={}", challengeStartProcessor.type(), e);
+        }
+    }
+
+    @Scheduled(cron = "0 0 19 * * SUN", zone = "Asia/Seoul")
+    public void processLeagueDemotionNotifications() {
+        LocalDateTime now = LocalDateTime.now();
+        log.info("리그 강등 알림 Processor 실행");
+        try {
+            leagueDemotionProcessor.processPendingNotifications(now);
+        } catch (Exception e) {
+            log.error("Processor 실행 중 오류 발생: type={}", leagueDemotionProcessor.type(), e);
         }
     }
 

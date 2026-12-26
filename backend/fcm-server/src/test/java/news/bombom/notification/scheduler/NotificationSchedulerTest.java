@@ -7,6 +7,7 @@ import news.bombom.article.service.ArticleArrivalNotificationProcessor;
 import news.bombom.challenge.service.ChallengeStartNotificationProcessor;
 import news.bombom.challenge.service.ChallengeTodoReminderNotificationProcessor;
 import news.bombom.inquiry.service.InquiryMessageArrivalNotificationProcessor;
+import news.bombom.league.service.LeagueDemotionNotificationProcessor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +30,9 @@ class NotificationSchedulerTest {
 
     @Mock
     private InquiryMessageArrivalNotificationProcessor inquiryMessageArrivalProcessor;
+
+    @Mock
+    private LeagueDemotionNotificationProcessor leagueDemotionProcessor;
 
     @InjectMocks
     private NotificationScheduler notificationScheduler;
@@ -63,6 +67,13 @@ class NotificationSchedulerTest {
         notificationScheduler.processChallengeStartNotifications();
 
         verify(challengeStartProcessor, times(1)).processPendingNotifications(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void 일요일_리그_강등_알림_스케줄이_리그_강등_알림_Processor를_호출한다() {
+        notificationScheduler.processLeagueDemotionNotifications();
+
+        verify(leagueDemotionProcessor, times(1)).processPendingNotifications(org.mockito.ArgumentMatchers.any());
     }
 
     @Test

@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from analytics_batch import core
 from analytics_batch.adapters import BigQuerySink
 
@@ -36,3 +39,35 @@ def test_continue_reading_tables_keep_only_member_and_streak_columns():
     assert core.CONTINUE_READING_SHIELD_HISTORY.mode == core.INCREMENTAL
     assert core.CONTINUE_READING_REALTIME.mode == core.SNAPSHOT
     assert "SELECT id, member_id, day_count, max_day_count, updated_at, _run_id, _extracted_at" in realtime
+
+
+LEAGUE_TABLES = ("league_week", "league_group", "league_member", "member_league", "league_demotion_notification")
+
+
+def test_league_tables_are_replaced_as_a_whole():
+    for name in LEAGUE_TABLES:
+        assert core.TABLES[name].mode == core.SNAPSHOT, name
+
+    sql = sink().replace_sql(core.LEAGUE_MEMBER)
+
+    assert sql.startswith("CREATE OR REPLACE TABLE `p.core.league_member`\nCLUSTER BY member_id\nAS\n")
+    assert "daily_read_counts" in sql and "result_checked_at" in sql
+
+
+def test_pending_grants_cover_exactly_the_columns_the_batch_reads():
+    path = Path(__file__).parents[1] / "sql" / "grants" / "analytics_ro_pending_grants.sql"
+    grants = {
+        table: [column.strip() for column in columns.split(",")]
+        for columns, table in re.findall(
+            r"^GRANT SELECT \(([^)]+)\)\s+ON bombom\.(\w+) TO 'analytics_ro'@'10\.0\.%';", path.read_text(), re.M
+        )
+    }
+
+    assert set(grants) == {
+        *LEAGUE_TABLES,
+        "continue_reading_daily_result",
+        "continue_reading_shield_history",
+        "continue_reading_realtime",
+    }
+    for table, columns in grants.items():
+        assert columns == core.TABLES[table].column_names, table

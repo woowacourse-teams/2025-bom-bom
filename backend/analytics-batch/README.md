@@ -17,10 +17,15 @@
 | `continue_reading_daily_result` | 증분 | id, member_id, result_date, result, created_at (운영은 90일 보관, BigQuery는 계속 남음) |
 | `continue_reading_shield_history` | 증분 | id, member_id, type, reason, event_date, quantity, created_at |
 | `continue_reading_realtime` | 전체 교체 | id, member_id, day_count, max_day_count, updated_at (날짜별 분포는 raw의 실행별 전체본으로 봄) |
+| `league_week` | 전체 교체 | id, start_date, opened_at, settled_at |
+| `league_group` | 전체 교체 | id, week_id, tier, group_no |
+| `league_member` | 전체 교체 | id, week_id, member_id, group_id, score, read_count, daily_read_counts, visit_mask, reached_at, final_rank, result, result_checked_at, created_at, updated_at |
+| `member_league` | 전체 교체 | id, member_id, tier, idle_weeks, keep_weeks, created_at, updated_at (지난 단계는 raw의 실행별 전체본으로 봄) |
+| `league_demotion_notification` | 전체 교체 | id, week_id, member_id, tier, status, attempts, created_at, updated_at (발송 오류 원문 `last_error`는 제외) |
 
 - **증분:** 추가만 되는 테이블입니다. 마지막 id 이후만 읽어 core에 합칩니다.
 - **전체 교체:** 값이 바뀌거나 지워지는 작은 테이블입니다. 매번 전체를 읽어 raw에 덧붙이고, 행 수가 맞으면 core를 그 실행 분량으로 통째로 바꿉니다. raw에는 날짜별 전체본이 남아서 과거 상태를 볼 수 있습니다.
-- **가져오지 않는 것:** 이메일, 닉네임, 생년월일, 성별, 프로필 이미지, 아티클 제목과 본문, 가입 경로 직접 입력. 읽기 전용 계정에도 위 열에만 조회 권한을 줍니다.
+- **가져오지 않는 것:** 이메일, 닉네임, 생년월일, 성별, 프로필 이미지, 아티클 제목과 본문, 가입 경로 직접 입력, 푸시 발송 오류 원문. 읽기 전용 계정에도 위 열에만 조회 권한을 줍니다.
 - `article.is_read`는 나중에 바뀌는 값이라 증분으로 맞출 수 없어 뺐습니다. 읽음 여부는 `article_read_history`로 봅니다.
 
 ## 흐름
@@ -64,7 +69,7 @@ EventBridge Scheduler (매일 01:00 KST)
 | `BIGQUERY_LOCATION` | `asia-northeast3` | |
 | `BIGQUERY_RAW_DATASET`, `BIGQUERY_CORE_DATASET` | `raw`, `core` | dev는 `dev_raw`, `dev_core` |
 | `GOOGLE_APPLICATION_CREDENTIALS` | 없음 | `/var/task/gcp-credentials.json` |
-| `TABLES` | `article_read_history` | 쉼표로 구분. 운영은 위 표의 여덟 테이블을 모두 적습니다 |
+| `TABLES` | `article_read_history` | 쉼표로 구분. 권한을 준 테이블만 적습니다. `continue_reading_*`, `league_*`, `member_league`는 아직 권한이 없어 운영에 넣지 않았습니다 |
 | `CHUNK_SIZE` | 2000 | 한 번의 SELECT로 읽는 행 수. `article`은 행이 커서 코드에서 500으로 고정 |
 | `OVERLAP_ROWS` | 1000 | 다시 읽는 id 폭 |
 | `SLEEP_SECONDS` | 0.2 | 묶음 사이에 쉬는 시간. `article`은 0.3으로 고정 |
@@ -107,6 +112,8 @@ aws lambda invoke --function-name bombom-analytics-batch-dev --cli-read-timeout 
 2. 읽기 전용 계정에 그 열만 조회 권한을 줍니다. 예: `GRANT SELECT (id, name) ON bombom.category TO 'analytics_ro'@'10.0.%';`
 3. Lambda의 `TABLES` 환경 변수에 이름을 추가합니다.
 
+아직 실행하지 않은 권한은 `sql/grants/analytics_ro_pending_grants.sql`에 모아 둡니다. 열 목록이 `TableSpec`과 다르면 테스트가 실패합니다.
+
 ## AWS 리소스
 
 | 종류 | 이름 |
@@ -125,6 +132,17 @@ aws lambda invoke --function-name bombom-analytics-batch-dev --cli-read-timeout 
 - `raw.<테이블>`: 받은 그대로에 `_run_id`, `_extracted_at`을 붙여 덧붙입니다. `_extracted_at` 날짜로 파티션합니다. load job이 처음 실행 때 만듭니다.
 - `core.article_read_history`, `core.article`: id당 한 줄입니다. 각각 `DATE(read_at)`, `DATE(arrived_date_time)`으로 파티션하고 `member_id`로 클러스터링합니다. 병합 직전에 `CREATE TABLE IF NOT EXISTS`로 만듭니다.
 - `core.member` 등 전체 교체 테이블: 매 실행마다 `CREATE OR REPLACE TABLE ... AS SELECT`로 바꿉니다.
+
+## 랭킹 탭 효과 비교 뷰
+
+| 파일 | 뷰 | 상태 |
+|---|---|---|
+| `sql/mart/ranking_effect.sql` | `mart.ranking_effect_*` (기준표, 주별, 날짜별, 같은 회원, 습관별, 요약) | 운영 mart에 있음 |
+| `sql/mart/ranking_usage_daily.sql` | `mart.ranking_usage_daily`, `mart.ranking_usage_click_daily` (GA4) | 운영 mart에 있음 |
+| `sql/mart/league.sql` | `mart.league_weekly`, `league_retention`, `league_cohort_retention`, `league_demotion_push` | 리그 테이블이 core에 들어온 뒤 실행 |
+
+- 기간은 `mart.ranking_effect_period` 한 곳에서 정합니다: 도입 전 2026-11-23~12-20, 도입 주 12-21~12-27, 도입 후 12-28~. 다른 뷰에는 날짜를 적지 않습니다.
+- 칸 설명과 읽을 때 주의할 점은 각 SQL 파일의 주석에 있습니다.
 
 ## 아직 정하지 않았거나 확인하지 않은 것
 

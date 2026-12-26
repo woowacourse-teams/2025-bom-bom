@@ -258,6 +258,91 @@ CONTINUE_READING_REALTIME = TableSpec(
     mode=SNAPSHOT,
 )
 
+# 랭킹 탭 주간 리그용 다섯 테이블(mart.league_*). 회원 번호와 숫자·코드값만 있어 개인정보가 없다.
+# 주를 마감할 때 값이 바뀌고(순위·결과·단계) 탈퇴하면 행이 지워지므로 모두 전체 교체로 옮긴다.
+# league_member 는 한 주에 수백 행씩 늘어난다. MAX_ROWS_PER_RUN(20만 행)에 가까워지면 증분으로 바꾼다.
+
+LEAGUE_WEEK = TableSpec(
+    name="league_week",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("start_date", "DATE"),
+        Column("opened_at", "DATETIME"),
+        Column("settled_at", "DATETIME"),
+    ),
+    mode=SNAPSHOT,
+)
+
+LEAGUE_GROUP = TableSpec(
+    name="league_group",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("week_id", "INT64"),
+        Column("tier", "STRING"),
+        Column("group_no", "INT64"),
+    ),
+    mode=SNAPSHOT,
+)
+
+# daily_read_counts 는 월~일 하루 읽은 수를 적은 일곱 자리 문자열이다("3100000"). 앞자리 0이 있어 STRING으로 둔다.
+LEAGUE_MEMBER = TableSpec(
+    name="league_member",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("week_id", "INT64"),
+        Column("member_id", "INT64"),
+        Column("group_id", "INT64"),
+        Column("score", "INT64"),
+        Column("read_count", "INT64"),
+        Column("daily_read_counts", "STRING"),
+        Column("visit_mask", "INT64"),
+        Column("reached_at", "DATETIME"),
+        Column("final_rank", "INT64"),
+        Column("result", "STRING"),
+        Column("result_checked_at", "DATETIME"),
+        Column("created_at", "DATETIME"),
+        Column("updated_at", "DATETIME"),
+    ),
+    cluster_columns=("member_id",),
+    mode=SNAPSHOT,
+)
+
+# 회원이 지금 속한 단계. 주마다 덮어쓰므로 지난 상태는 raw의 실행별 전체본으로 본다.
+MEMBER_LEAGUE = TableSpec(
+    name="member_league",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("member_id", "INT64"),
+        Column("tier", "STRING"),
+        Column("idle_weeks", "INT64"),
+        Column("keep_weeks", "INT64"),
+        Column("created_at", "DATETIME"),
+        Column("updated_at", "DATETIME"),
+    ),
+    mode=SNAPSHOT,
+)
+
+# 일요일 강등 방지 푸시. 발송 오류 원문(last_error)에는 기기 토큰이 섞일 수 있어 가져오지 않는다.
+LEAGUE_DEMOTION_NOTIFICATION = TableSpec(
+    name="league_demotion_notification",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("week_id", "INT64"),
+        Column("member_id", "INT64"),
+        Column("tier", "STRING"),
+        Column("status", "STRING"),
+        Column("attempts", "INT64"),
+        Column("created_at", "DATETIME"),
+        Column("updated_at", "DATETIME"),
+    ),
+    mode=SNAPSHOT,
+)
+
 TABLES = {
     spec.name: spec
     for spec in (
@@ -273,6 +358,11 @@ TABLES = {
         CONTINUE_READING_DAILY_RESULT,
         CONTINUE_READING_SHIELD_HISTORY,
         CONTINUE_READING_REALTIME,
+        LEAGUE_WEEK,
+        LEAGUE_GROUP,
+        LEAGUE_MEMBER,
+        MEMBER_LEAGUE,
+        LEAGUE_DEMOTION_NOTIFICATION,
     )
 }
 

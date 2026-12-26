@@ -353,7 +353,26 @@ def test_table_row_cap_applies_only_when_lower_than_settings():
 
 def test_specs_leave_out_personal_and_body_columns():
     forbidden = {"email", "nickname", "birth_date", "gender", "age_group", "profile_image_url",
-                 "provider_id", "contents", "contents_text", "title", "unsubscribe_url", "detail"}
+                 "provider_id", "contents", "contents_text", "title", "unsubscribe_url", "detail",
+                 "last_error"}
     for spec in core.TABLES.values():
         assert not forbidden & set(spec.column_names), spec.name
         assert spec.key in spec.column_names
+
+
+def test_snapshot_of_league_member_reflects_settlement_and_withdrawal():
+    def league_member(member_id, score, result=None):
+        return {"id": member_id, "week_id": 1, "member_id": member_id, "group_id": 1, "score": score,
+                "read_count": 1, "daily_read_counts": "0100000", "visit_mask": 2,
+                "reached_at": datetime(2026, 12, 22, 8, 0, 0), "final_rank": None, "result": result,
+                "result_checked_at": None, "created_at": datetime(2026, 12, 22), "updated_at": datetime(2026, 12, 22)}
+
+    source, store, sink = FakeSource([league_member(i, 23) for i in (1, 2, 3)]), FakeStore(), FakeSink()
+    run(source, store, sink, SMALL, spec=core.LEAGUE_MEMBER)
+
+    source.rows = [league_member(1, 23, "PROMOTED"), league_member(3, 23, "STAYED")]  # 마감 + 2번 탈퇴
+    run(source, store, sink, SMALL, spec=core.LEAGUE_MEMBER)
+
+    assert sorted(sink.core) == [1, 3]
+    assert sink.core[1]["result"] == "PROMOTED"
+    assert sink.core[1]["daily_read_counts"] == "0100000"  # 앞자리 0이 사라지지 않는다

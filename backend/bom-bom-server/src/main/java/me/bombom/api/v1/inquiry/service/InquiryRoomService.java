@@ -1,5 +1,7 @@
 package me.bombom.api.v1.inquiry.service;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,7 @@ import me.bombom.api.v1.inquiry.dto.response.InquiryUnreadStatusResponse;
 import me.bombom.api.v1.inquiry.repository.InquiryCategoryRepository;
 import me.bombom.api.v1.inquiry.repository.InquiryMessageRepository;
 import me.bombom.api.v1.inquiry.repository.InquiryRoomRepository;
+import me.bombom.api.v1.inquiry.repository.InquirySettingRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,8 @@ public class InquiryRoomService {
     private final InquiryRoomRepository inquiryRoomRepository;
     private final InquiryMessageRepository inquiryMessageRepository;
     private final InquiryCategoryRepository inquiryCategoryRepository;
+    private final InquirySettingRepository inquirySettingRepository;
+    private final Clock clock;
 
     @Transactional
     public InquiryRoom createRoom(InquiryRequester requester, Long categoryId) {
@@ -47,7 +52,7 @@ public class InquiryRoomService {
         validateRequester(requester);
 
         Page<InquiryRoomWithAssignee> rooms = inquiryRoomRepository.findRoomsByRequester(
-                requester.memberId(), requester.guestId(), pageable);
+                requester.memberId(), requester.guestId(), findVisibleSince(), pageable);
 
         List<Long> roomIds = rooms.map(row -> row.room().getId()).toList();
         Map<Long, Long> latestAdminMessageIdByRoomId = inquiryMessageRepository.findLatestAdminMessageIdsByRoomIds(
@@ -83,7 +88,8 @@ public class InquiryRoomService {
     public InquiryUnreadStatusResponse getUnreadStatus(InquiryRequester requester) {
         validateRequester(requester);
 
-        boolean hasUnread = inquiryRoomRepository.existsUnreadAdminMessage(requester.memberId(), requester.guestId());
+        boolean hasUnread = inquiryRoomRepository.existsUnreadAdminMessage(
+                requester.memberId(), requester.guestId(), findVisibleSince());
         return InquiryUnreadStatusResponse.of(hasUnread);
     }
 
@@ -96,6 +102,13 @@ public class InquiryRoomService {
         validateOwnership(room, requester);
 
         return room;
+    }
+
+    // 설정이 없으면 기간 제한 없이 조회한다
+    private LocalDateTime findVisibleSince() {
+        return inquirySettingRepository.findTopByOrderByIdAsc()
+                .map(setting -> setting.visibleSince(LocalDateTime.now(clock)))
+                .orElse(null);
     }
 
     private void validateRequester(InquiryRequester requester) {

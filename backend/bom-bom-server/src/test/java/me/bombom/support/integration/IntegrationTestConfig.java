@@ -7,6 +7,7 @@ import me.bombom.api.v1.literacyquiz.repository.LiteracyQuizAttemptRepository;
 import me.bombom.api.v1.literacyquiz.service.LiteracyQuizStatisticsCache;
 import me.bombom.support.auth.FakeAppleOAuth2Service;
 import me.bombom.support.auth.FakeOAuth2LoginSuccessHandler;
+import me.bombom.support.holiday.FakeHolidayApiClient;
 import me.bombom.support.literacyquiz.FakeLiteracyQuizService;
 import me.bombom.support.notification.FakeDiscordWebhookNotifier;
 import me.bombom.support.persistence.CleanUp;
@@ -58,6 +59,12 @@ public class IntegrationTestConfig {
     @Primary
     FakeS3ImageUploader fakeS3ImageUploader() {
         return new FakeS3ImageUploader();
+    }
+
+    @Bean
+    @Primary
+    FakeHolidayApiClient fakeHolidayApiClient() {
+        return new FakeHolidayApiClient();
     }
 
     @Bean

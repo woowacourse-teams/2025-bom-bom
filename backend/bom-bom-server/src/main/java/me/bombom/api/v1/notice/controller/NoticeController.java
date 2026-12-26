@@ -1,7 +1,7 @@
 package me.bombom.api.v1.notice.controller;
 
 import lombok.RequiredArgsConstructor;
-import me.bombom.api.v1.newsletter.domain.NewsletterLanguage;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.notice.dto.NoticeResponse;
 import me.bombom.api.v1.notice.service.NoticeService;
 import org.springframework.data.domain.Page;
@@ -33,7 +33,7 @@ public class NoticeController implements NoticeControllerApi {
             }) Pageable pageable,
             @RequestParam(required = false, defaultValue = "ko") String language
     ) {
-        return noticeService.getNotices(pageable, NewsletterLanguage.fromRequest(language).orElse(null));
+        return noticeService.getNotices(pageable, Language.fromQuery(language));
     }
 
     @Override
@@ -41,7 +41,7 @@ public class NoticeController implements NoticeControllerApi {
     public ResponseEntity<NoticeResponse> getRepresentativeNotice(
             @RequestParam(required = false, defaultValue = "ko") String language
     ) {
-        return noticeService.getRepresentativeNotice(NewsletterLanguage.fromRequest(language).orElse(null))
+        return noticeService.getRepresentativeNotice(Language.fromQuery(language))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -52,6 +52,6 @@ public class NoticeController implements NoticeControllerApi {
             @PathVariable Long noticeId,
             @RequestParam(required = false, defaultValue = "ko") String language
     ) {
-        return noticeService.getNotice(noticeId, NewsletterLanguage.fromRequest(language).orElse(null));
+        return noticeService.getNotice(noticeId, Language.fromQuery(language));
     }
 }

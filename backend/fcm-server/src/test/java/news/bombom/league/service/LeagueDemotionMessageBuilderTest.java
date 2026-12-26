@@ -10,6 +10,7 @@ import news.bombom.notification.domain.NotificationPayloadType;
 import news.bombom.notification.dto.NotificationMessage;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class LeagueDemotionMessageBuilderTest {
 
@@ -26,6 +27,7 @@ class LeagueDemotionMessageBuilderTest {
                 .weekId(1L)
                 .tier(tier)
                 .build();
+        ReflectionTestUtils.setField(notification, "id", 1024L);
         MemberFcmToken token = MemberFcmToken.builder()
                 .memberId(1L)
                 .deviceUuid("device-uuid")
@@ -39,7 +41,9 @@ class LeagueDemotionMessageBuilderTest {
             softly.assertThat(result.getContent()).isEqualTo(content);
             softly.assertThat(result.getCategory()).isEqualTo(NotificationCategory.LEAGUE_DEMOTION);
             softly.assertThat(result.getData())
-                    .containsEntry("notificationType", NotificationPayloadType.LEAGUE_DEMOTION);
+                    .containsEntry("notificationType", NotificationPayloadType.LEAGUE_DEMOTION)
+                    .containsEntry("notificationId", "1024")
+                    .containsEntry("category", "LEAGUE_DEMOTION");
         });
     }
 }

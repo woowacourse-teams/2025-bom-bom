@@ -20,6 +20,11 @@ public class LeagueDemotionMessageBuilder implements NotificationMessageBuilder 
     }
 
     @Override
+    public NotificationCategory getCategory() {
+        return NotificationCategory.LEAGUE_DEMOTION;
+    }
+
+    @Override
     public NotificationMessage build(Notification notification, MemberFcmToken token) {
         LeagueDemotionNotification leagueNotification = (LeagueDemotionNotification) notification;
         String content = "오늘 하나만 읽으면 주 3일 보너스 50 XP, "
@@ -31,7 +36,11 @@ public class LeagueDemotionMessageBuilder implements NotificationMessageBuilder 
                 .content(content)
                 .type(NotificationType.FCM)
                 .category(NotificationCategory.LEAGUE_DEMOTION)
-                .data(Map.of("notificationType", NotificationPayloadType.LEAGUE_DEMOTION))
+                .data(Map.of(
+                        "notificationType", NotificationPayloadType.LEAGUE_DEMOTION,
+                        "notificationId", String.valueOf(leagueNotification.getId()),
+                        "category", NotificationCategory.LEAGUE_DEMOTION.name()
+                ))
                 .build();
     }
 }

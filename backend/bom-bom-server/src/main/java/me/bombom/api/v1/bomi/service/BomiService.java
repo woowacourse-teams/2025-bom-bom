@@ -1,0 +1,86 @@
+package me.bombom.api.v1.bomi.service;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.bomi.domain.Bomi;
+import me.bombom.api.v1.bomi.domain.BomiCatalog;
+import me.bombom.api.v1.bomi.domain.BomiItem;
+import me.bombom.api.v1.bomi.domain.BomiItemImage;
+import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
+import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.dto.request.UpdateBomiRequest;
+import me.bombom.api.v1.bomi.dto.response.BomiItemResponse;
+import me.bombom.api.v1.bomi.dto.response.BomiResponse;
+import me.bombom.api.v1.bomi.repository.BomiItemImageRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemRepository;
+import me.bombom.api.v1.bomi.repository.BomiRepository;
+import me.bombom.api.v1.member.domain.Member;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class BomiService {
+
+    /** 포즈 선언 순서, 그다음 겹치는 순서, 그다음 쓰임(BASE, BLINK) 순으로 이미지를 정렬한다. */
+    private static final Comparator<BomiItemImage> IMAGE_ORDER = Comparator
+            .comparing(BomiItemImage::getPose)
+            .thenComparingInt(BomiItemImage::getZIndex)
+            .thenComparing(BomiItemImage::getRole);
+
+    private final BomiRepository bomiRepository;
+    private final BomiItemRepository bomiItemRepository;
+    private final BomiItemImageRepository bomiItemImageRepository;
+    private final BomiItemOwnershipRepository bomiItemOwnershipRepository;
+    private final Clock clock;
+
+    /**
+     * 전체 아이템과 포즈별 이미지. 아이템과 이미지를 각각 한 번씩 읽어 메모리에서 묶는다.
+     */
+    public List<BomiItemResponse> getItems() {
+        List<BomiItem> items = bomiItemRepository.findAll(Sort.by("id"));
+        Map<Long, List<BomiItemImage>> imagesByItemId = bomiItemImageRepository.findAll().stream()
+                .sorted(IMAGE_ORDER)
+                .collect(Collectors.groupingBy(BomiItemImage::getItemId));
+        return items.stream()
+                .map(item -> BomiItemResponse.of(item, imagesByItemId.getOrDefault(item.getId(), List.of())))
+                .toList();
+    }
+
+    /**
+     * 저장한 모습. 저장한 적 없으면 카탈로그의 기본 모습을 돌려주고 행은 만들지 않는다.
+     */
+    public BomiResponse getBomi(Member member) {
+        BomiLook look = bomiRepository.findByMemberId(member.getId())
+                .map(Bomi::getLook)
+                .orElseGet(() -> loadCatalog().defaultLook());
+        return BomiResponse.of(look, findOwnedItemIds(member.getId()));
+    }
+
+    @Transactional
+    public void updateBomi(Member member, UpdateBomiRequest request) {
+        BomiLook look = request.toLook();
+        loadCatalog().validate(look, new HashSet<>(findOwnedItemIds(member.getId())));
+        bomiRepository.upsert(member.getId(), look, LocalDateTime.now(clock));
+    }
+
+    private BomiCatalog loadCatalog() {
+        return new BomiCatalog(bomiItemRepository.findAll());
+    }
+
+    private List<Long> findOwnedItemIds(Long memberId) {
+        return bomiItemOwnershipRepository.findAllByMemberId(memberId).stream()
+                .map(BomiItemOwnership::getItemId)
+                .sorted()
+                .toList();
+    }
+}

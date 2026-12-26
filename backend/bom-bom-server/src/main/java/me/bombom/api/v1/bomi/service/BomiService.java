@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.bomi.domain.Bomi;
 import me.bombom.api.v1.bomi.domain.BomiCatalog;
 import me.bombom.api.v1.bomi.domain.BomiItem;
@@ -23,12 +24,14 @@ import me.bombom.api.v1.bomi.repository.BomiItemImageRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
+import me.bombom.api.v1.common.exception.CServerErrorException;
 import me.bombom.api.v1.member.domain.Member;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -71,8 +74,9 @@ public class BomiService {
 
     /**
      * 여러 회원의 봄이 모습. 랭킹처럼 회원 목록을 그릴 때 쓴다.
-     * 저장한 적 없는 회원은 기본 모습으로 채워서, 받은 회원 id는 모두 결과에 있다.
-     * 봄이를 한 번에 읽고, 기본 모습이 필요할 때만 카탈로그를 한 번 더 읽는다.
+     * 저장한 적 없는 회원은 기본 모습으로 채운다. 봄이를 한 번에 읽고, 기본 모습이 필요할 때만 카탈로그를 한 번 더 읽는다.
+     * 카탈로그 데이터 오류로 기본 모습을 만들 수 없으면, 봄이 때문에 목록 전체가 실패하지 않도록 로그만 남기고
+     * 저장한 적 없는 회원을 결과에서 뺀다. 이 회원의 응답 bomi는 null이 되고 클라이언트가 기본 그림으로 그린다.
      */
     public Map<Long, BomiLook> findLooks(Collection<Long> memberIds) {
         Map<Long, BomiLook> looks = new HashMap<>();
@@ -82,8 +86,7 @@ public class BomiService {
         bomiRepository.findAllByMemberIdIn(memberIds)
                 .forEach(bomi -> looks.put(bomi.getMemberId(), bomi.getLook()));
         if (looks.size() < memberIds.stream().distinct().count()) {
-            BomiLook defaultLook = loadCatalog().defaultLook();
-            memberIds.forEach(memberId -> looks.putIfAbsent(memberId, defaultLook));
+            fillDefaultLooks(looks, memberIds);
         }
         return looks;
     }
@@ -99,6 +102,15 @@ public class BomiService {
     public void deleteAllByMemberId(Long memberId) {
         bomiRepository.bulkDeleteAllByMemberId(memberId);
         bomiItemOwnershipRepository.bulkDeleteAllByMemberId(memberId);
+    }
+
+    private void fillDefaultLooks(Map<Long, BomiLook> looks, Collection<Long> memberIds) {
+        try {
+            BomiLook defaultLook = loadCatalog().defaultLook();
+            memberIds.forEach(memberId -> looks.putIfAbsent(memberId, defaultLook));
+        } catch (CServerErrorException e) {
+            log.error("봄이 기본 모습을 만들 수 없어 저장한 적 없는 회원의 봄이를 비웁니다 - context={}", e.getContext(), e);
+        }
     }
 
     private BomiCatalog loadCatalog() {

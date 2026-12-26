@@ -33,7 +33,7 @@ public record RookieReadingRankResponse(
         LeagueTier leagueTier,
 
         BadgesResponse badges,
-        @Schema(description = "봄이 모습. 저장한 적 없는 회원은 기본 모습이다", requiredMode = Schema.RequiredMode.REQUIRED)
+        @Schema(description = "봄이 모습. 저장한 적 없는 회원은 기본 모습이다. 봄이 카탈로그 데이터 오류로 기본 모습을 만들 수 없으면 null이다", nullable = true, requiredMode = Schema.RequiredMode.REQUIRED)
         BomiLookResponse bomi
 ) {
 
@@ -53,7 +53,7 @@ public record RookieReadingRankResponse(
                 rankChange.isNew(),
                 leagueTier,
                 badges,
-                BomiLookResponse.from(bomiLook)
+                BomiLookResponse.fromNullable(bomiLook)
         );
     }
 }

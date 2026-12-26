@@ -20,4 +20,11 @@ public record BomiLookResponse(
     public static BomiLookResponse from(BomiLook look) {
         return new BomiLookResponse(look.getPose(), BomiItemsResponse.from(look));
     }
+
+    public static BomiLookResponse fromNullable(BomiLook look) {
+        if (look == null) {
+            return null;
+        }
+        return from(look);
+    }
 }

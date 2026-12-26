@@ -3,6 +3,8 @@ package me.bombom.api.v1.league.dto.response;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 import me.bombom.api.v1.badge.dto.response.BadgesResponse;
+import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.dto.response.BomiLookResponse;
 import me.bombom.api.v1.league.domain.LeagueMember;
 import me.bombom.api.v1.league.dto.LeagueMemberProfile;
 
@@ -17,24 +19,28 @@ public record LeagueGroupMemberResponse(
         @Schema(description = "이번 주 XP", requiredMode = Schema.RequiredMode.REQUIRED)
         int score,
 
-        @Schema(description = "봄이 캐릭터 단계. 없으면 null")
+        @Schema(description = "옛 봄이 키우기 단계. 없으면 null. bomi로 대체되어 클라이언트 배포 후 제거한다", deprecated = true)
         Integer petLevel,
 
-        BadgesResponse badges
+        BadgesResponse badges,
+        @Schema(description = "봄이 모습. 저장한 적 없는 회원은 기본 모습이다", requiredMode = Schema.RequiredMode.REQUIRED)
+        BomiLookResponse bomi
 ) {
 
     public static LeagueGroupMemberResponse of(
             int rank,
             LeagueMember leagueMember,
             LeagueMemberProfile profile,
-            BadgesResponse badges
+            BadgesResponse badges,
+            BomiLook bomiLook
     ) {
         return new LeagueGroupMemberResponse(
                 rank,
                 profile.nickname(),
                 leagueMember.getScore(),
                 profile.petLevel(),
-                badges
+                badges,
+                BomiLookResponse.from(bomiLook)
         );
     }
 }

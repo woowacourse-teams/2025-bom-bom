@@ -1,6 +1,8 @@
 package me.bombom.api.v1.bomi.repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.bomi.domain.Bomi;
 import me.bombom.api.v1.bomi.domain.BomiLook;
@@ -12,6 +14,8 @@ import org.springframework.data.repository.query.Param;
 public interface BomiRepository extends JpaRepository<Bomi, Long> {
 
     Optional<Bomi> findByMemberId(Long memberId);
+
+    List<Bomi> findAllByMemberIdIn(Collection<Long> memberIds);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

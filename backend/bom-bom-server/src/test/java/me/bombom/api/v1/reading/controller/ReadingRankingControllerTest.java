@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 @AcceptanceTest("acceptance/reading/ranking.json")
@@ -149,6 +150,27 @@ class ReadingRankingControllerTest {
                 .get("/api/v1/members/me/reading/" + ranking + "/rank")
                 .then()
                 .statusCode(400);
+    }
+
+    /**
+     * 마지막날루키(회원 3)만 봄이를 저장했다(acceptance/bomi/ranking-bomi.json).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"month", "rookie", "year"})
+    @AdditionalAcceptanceDataSet("acceptance/bomi/ranking-bomi.json")
+    void 순위의_회원마다_봄이를_주고_저장한_적_없는_회원은_기본_모습이다(String ranking) {
+        JsonPath response = getRanking(ranking, 10);
+
+        assertSoftly(softly -> {
+            softly.assertThat(response.getString("data.find { it.nickname == '마지막날루키' }.bomi.pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getInt("data.find { it.nickname == '마지막날루키' }.bomi.items.hair")).isEqualTo(2);
+            softly.assertThat(response.getInt("data.find { it.nickname == '마지막날루키' }.bomi.items.face")).isEqualTo(4);
+            softly.assertThat(response.getInt("data.find { it.nickname == '마지막날루키' }.bomi.items.neck")).isEqualTo(9);
+            softly.assertThat(response.getList("data.findAll { it.nickname != '마지막날루키' }.bomi.pose")).isNotEmpty().containsOnly("STANDING");
+            softly.assertThat(response.getList("data.findAll { it.nickname != '마지막날루키' }.bomi.items.hair")).containsOnly(1);
+            softly.assertThat(response.getList("data.findAll { it.nickname != '마지막날루키' }.bomi.items.face")).containsOnly(3);
+            softly.assertThat(response.getList("data.findAll { it.nickname != '마지막날루키' }.bomi.items.neck")).containsOnlyNulls();
+        });
     }
 
     private static JsonPath getRanking(String ranking, int limit) {

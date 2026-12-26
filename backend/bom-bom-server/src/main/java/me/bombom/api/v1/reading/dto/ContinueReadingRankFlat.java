@@ -4,6 +4,7 @@ import me.bombom.api.v1.badge.dto.RepresentativeBadges;
 
 public record ContinueReadingRankFlat(
 
+        Long memberId,
         String nickname,
         long rank,
         int dayCount,

@@ -6,6 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -14,6 +15,7 @@ import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.bomi.domain.Bomi;
 import me.bombom.api.v1.bomi.domain.BomiImageRole;
 import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
+import me.bombom.api.v1.bomi.domain.BomiLook;
 import me.bombom.api.v1.bomi.domain.BomiPose;
 import me.bombom.api.v1.bomi.domain.BomiSlot;
 import me.bombom.api.v1.bomi.dto.request.BomiItemsRequest;
@@ -217,6 +219,26 @@ class BomiServiceTest {
             softly.assertThat(bomiRepository.findByMemberId(other.getId())).isPresent();
             softly.assertThat(bomiItemOwnershipRepository.findAllByMemberId(member.getId())).isEmpty();
         });
+    }
+
+    @Test
+    void 여러_회원의_봄이를_한_번에_조회하고_저장한_적_없는_회원은_기본_모습으로_채운다() {
+        Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
+        bomiService.updateBomi(member, request(BomiPose.BOMBOM, MALE_HAIR, WINK, null));
+
+        Map<Long, BomiLook> looks = bomiService.findLooks(List.of(member.getId(), other.getId()));
+
+        assertSoftly(softly -> {
+            softly.assertThat(looks).containsOnlyKeys(member.getId(), other.getId());
+            softly.assertThat(looks.get(member.getId()).getHairItemId()).isEqualTo(MALE_HAIR);
+            softly.assertThat(looks.get(other.getId()).getPose()).isEqualTo(BomiPose.STANDING);
+            softly.assertThat(looks.get(other.getId()).getHairItemId()).isEqualTo(FEMALE_HAIR);
+        });
+    }
+
+    @Test
+    void 회원_목록이_비어_있으면_빈_결과를_돌려준다() {
+        assertSoftly(softly -> softly.assertThat(bomiService.findLooks(List.of())).isEmpty());
     }
 
     private void own(long itemId) {

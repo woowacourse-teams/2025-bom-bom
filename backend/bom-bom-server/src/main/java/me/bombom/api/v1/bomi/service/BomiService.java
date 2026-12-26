@@ -2,7 +2,9 @@ package me.bombom.api.v1.bomi.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +67,25 @@ public class BomiService {
                 .map(Bomi::getLook)
                 .orElseGet(() -> loadCatalog().defaultLook());
         return BomiResponse.of(look, findOwnedItemIds(member.getId()));
+    }
+
+    /**
+     * 여러 회원의 봄이 모습. 랭킹처럼 회원 목록을 그릴 때 쓴다.
+     * 저장한 적 없는 회원은 기본 모습으로 채워서, 받은 회원 id는 모두 결과에 있다.
+     * 봄이를 한 번에 읽고, 기본 모습이 필요할 때만 카탈로그를 한 번 더 읽는다.
+     */
+    public Map<Long, BomiLook> findLooks(Collection<Long> memberIds) {
+        Map<Long, BomiLook> looks = new HashMap<>();
+        if (memberIds.isEmpty()) {
+            return looks;
+        }
+        bomiRepository.findAllByMemberIdIn(memberIds)
+                .forEach(bomi -> looks.put(bomi.getMemberId(), bomi.getLook()));
+        if (looks.size() < memberIds.stream().distinct().count()) {
+            BomiLook defaultLook = loadCatalog().defaultLook();
+            memberIds.forEach(memberId -> looks.putIfAbsent(memberId, defaultLook));
+        }
+        return looks;
     }
 
     @Transactional

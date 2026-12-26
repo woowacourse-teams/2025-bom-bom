@@ -1,0 +1,103 @@
+name: Backend reviewer
+description: Run one backend review perspective and save its findings
+inputs:
+  reviewer:
+    description: Review perspective
+    required: true
+  claude-token:
+    description: Claude Code OAuth token
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ env.HEAD_SHA }}
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Reset review context
+      shell: bash
+      run: rm -rf "$RUNNER_TEMP/review-context"
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: review-context
+        path: ${{ runner.temp }}/review-context
+
+    - name: Build prompt
+      id: input
+      env:
+        REVIEWER: ${{ inputs.reviewer }}
+      shell: bash
+      run: |
+        CONTEXT_DIR="$RUNNER_TEMP/review-context"
+        section() {
+          awk -v start="<!-- section: $1 -->" '
+            $0 == start { active = 1; next }
+            active && $0 == "<!-- endsection -->" { found = 1; exit }
+            active { print }
+            END { if (!found) exit 1 }
+          ' "$2"
+        }
+        {
+          echo 'prompt<<PROMPT_EOF'
+          section common .ai/review/reviewers.md
+          echo
+          section "$REVIEWER" .ai/review/reviewers.md
+          if [ "$REVIEWER" = goal ]; then
+            if [ -s "$CONTEXT_DIR/previous-review.json" ]; then
+              echo '재리뷰에서는 PR 본문 자체의 누락이나 정확성을 다시 평가하지 않습니다.'
+            else
+              section description .ai/review/reviewers.md
+            fi
+          fi
+          if [ "$REVIEWER" = structure ]; then section conventions .ai/review/REVIEW.md; fi
+          echo
+          echo "리뷰 입력 디렉터리: $CONTEXT_DIR"
+          echo 'PROMPT_EOF'
+          # claude_args의 작은따옴표 인자 안에 넣으므로 설명문의 작은따옴표를 바꾼다.
+          echo "schema=$(jq -c --arg q "'" '(.. | strings) |= gsub($q; "’")' .github/claude-reviewer-output-schema.json)"
+        } >> "$GITHUB_OUTPUT"
+
+        # PR 본문은 목표 달성 리뷰어만 본다. 이전 리뷰 결과와 답글은 검증자만 본다.
+        [ "$REVIEWER" = goal ] || rm "$CONTEXT_DIR/pr.md"
+        rm -f "$CONTEXT_DIR/previous-review.json" "$CONTEXT_DIR/previous-threads.json"
+
+    - name: Hide project documents
+      # 구조 리뷰어에게 전달한 컨벤션 외의 저장소 지침이 프롬프트에 중복 적용되는 것을 막는다.
+      shell: bash
+      run: |
+        find . -path ./.git -prune -o \( -name CLAUDE.md -o -name AGENTS.md -o -name GEMINI.md \) -print0 \
+          | xargs -0 rm -f
+        rm -rf .ai .agents .claude docs .coderabbit.yaml
+
+    - name: Review
+      id: claude
+      uses: anthropics/claude-code-action@v1
+      with:
+        claude_code_oauth_token: ${{ inputs.claude-token }}
+        github_token: ${{ github.token }}
+        prompt: ${{ steps.input.outputs.prompt }}
+        claude_args: |
+          --model sonnet
+          --max-turns 40
+          --add-dir ${{ runner.temp }}/review-context
+          --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+          --json-schema '${{ steps.input.outputs.schema }}'
+
+    - name: Save result
+      env:
+        REVIEWER: ${{ inputs.reviewer }}
+        OUTPUT: ${{ steps.claude.outputs.structured_output }}
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/review-results"
+        if [ -n "$OUTPUT" ]; then
+          printf '%s' "$OUTPUT" | jq '.' > "$RUNNER_TEMP/review-results/$REVIEWER.json"
+        fi
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: review-result-${{ inputs.reviewer }}
+        path: ${{ runner.temp }}/review-results/${{ inputs.reviewer }}.json

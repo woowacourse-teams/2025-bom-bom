@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -11,23 +13,30 @@ import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.inquiry.domain.InquiryRoom;
+import me.bombom.api.v1.inquiry.domain.InquirySetting;
 import me.bombom.api.v1.inquiry.domain.InquiryStatus;
 import me.bombom.api.v1.inquiry.dto.InquiryRequester;
 import me.bombom.api.v1.inquiry.dto.UnresolvedInquiryRoomCounts;
 import me.bombom.api.v1.inquiry.dto.response.InquiryRoomResponse;
 import me.bombom.api.v1.inquiry.dto.response.InquiryUnreadStatusResponse;
 import me.bombom.api.v1.inquiry.repository.InquiryRoomRepository;
+import me.bombom.api.v1.inquiry.repository.InquirySettingRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.support.integration.IntegrationTest;
+import me.bombom.support.time.MutableClock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @IntegrationTest
 class InquiryRoomServiceTest {
+
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 7, 12, 0);
 
     @Autowired
     private InquiryRoomService inquiryRoomService;
@@ -40,6 +49,12 @@ class InquiryRoomServiceTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private InquirySettingRepository inquirySettingRepository;
+
+    @Autowired
+    private MutableClock mutableClock;
 
     @Test
     void 어드민_메시지가_없으면_안읽음이_아니다() {
@@ -385,6 +400,106 @@ class InquiryRoomServiceTest {
         InquiryRoomResponse response = getFirstRoom(requester);
 
         assertThat(response.lastMessage().adminNickname()).isNull();
+    }
+
+    @Test
+    void 마지막_메시지가_노출_기간보다_오래된_방은_목록에서_제외된다() {
+        setVisibleMonths(6);
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        InquiryRoom oldRoom = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        InquiryRoom recentRoom = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        insertUserMessageAt(oldRoom.getId(), "오래된 문의", "2026-06-06 23:59:59");
+        insertUserMessageAt(recentRoom.getId(), "최근 문의", "2026-06-07 12:00:00");
+
+        Page<InquiryRoomResponse> rooms = inquiryRoomService.getRooms(requester, PageRequest.of(0, 20));
+
+        assertSoftly(softly -> {
+            softly.assertThat(rooms.getContent()).extracting(InquiryRoomResponse::id)
+                    .containsExactly(recentRoom.getId());
+            softly.assertThat(rooms.getTotalElements()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void 오래된_방이라도_노출_기간_안에_메시지가_있으면_목록에_포함된다() {
+        setVisibleMonths(6);
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        insertUserMessageAt(room.getId(), "오래된 문의", "2025-01-01 10:00:00");
+        insertAdminMessageAt(room.getId(), 1L, "최근 답변", "2026-12-01 10:00:00");
+
+        List<InquiryRoomResponse> rooms = getRooms(requester);
+
+        assertThat(rooms).extracting(InquiryRoomResponse::id).containsExactly(room.getId());
+    }
+
+    @Test
+    void 노출_기간이_설정되면_메시지가_없는_방은_목록에서_제외된다() {
+        setVisibleMonths(6);
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+
+        Page<InquiryRoomResponse> rooms = inquiryRoomService.getRooms(requester, PageRequest.of(0, 20));
+
+        assertSoftly(softly -> {
+            softly.assertThat(rooms.getContent()).isEmpty();
+            softly.assertThat(rooms.getTotalElements()).isZero();
+        });
+    }
+
+    @Test
+    void 노출_기간_안의_메시지가_삭제된_메시지뿐이면_목록에서_제외된다() {
+        setVisibleMonths(6);
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        insertUserMessageAt(room.getId(), "오래된 문의", "2025-01-01 10:00:00");
+        insertUserMessageAt(room.getId(), "삭제될 최근 문의", "2026-12-01 10:00:00");
+        softDeleteLatestMessage(room.getId());
+
+        List<InquiryRoomResponse> rooms = getRooms(requester);
+
+        assertThat(rooms).isEmpty();
+    }
+
+    @Test
+    void 노출_기간_설정이_없으면_기간과_관계없이_조회한다() {
+        mutableClock.setInstant(NOW.atZone(SEOUL).toInstant());
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        insertUserMessageAt(room.getId(), "오래된 문의", "2020-01-01 10:00:00");
+
+        List<InquiryRoomResponse> rooms = getRooms(requester);
+
+        assertThat(rooms).extracting(InquiryRoomResponse::id).containsExactly(room.getId());
+    }
+
+    @Test
+    void 노출_기간이_지난_방의_안읽은_어드민_메시지는_미확인_상태에_포함하지_않는다() {
+        setVisibleMonths(6);
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        insertAdminMessageAt(room.getId(), 1L, "오래된 답변", "2026-01-01 10:00:00");
+
+        InquiryUnreadStatusResponse response = inquiryRoomService.getUnreadStatus(requester);
+
+        assertThat(response.hasUnread()).isFalse();
+    }
+
+    @Test
+    void 노출_기간_안의_안읽은_어드민_메시지는_미확인_상태에_포함한다() {
+        setVisibleMonths(6);
+        InquiryRequester requester = new InquiryRequester(1L, null);
+        InquiryRoom room = inquiryRoomRepository.save(InquiryRoom.createMemberInquiryRoom(1L, 1L));
+        insertAdminMessageAt(room.getId(), 1L, "최근 답변", "2026-12-01 10:00:00");
+
+        InquiryUnreadStatusResponse response = inquiryRoomService.getUnreadStatus(requester);
+
+        assertThat(response.hasUnread()).isTrue();
+    }
+
+    private void setVisibleMonths(int visibleMonths) {
+        mutableClock.setInstant(NOW.atZone(SEOUL).toInstant());
+        inquirySettingRepository.save(InquirySetting.builder().visibleMonths(visibleMonths).build());
     }
 
     private List<InquiryRoomResponse> getRooms(InquiryRequester requester) {

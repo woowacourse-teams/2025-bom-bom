@@ -1,0 +1,330 @@
+name: Backend PR Review
+
+# 구조·목표 달성·영향 범위를 각각 검토하고,
+# 검증자가 프로젝트 맥락으로 걸러 publish-codex-review.sh로 게시한다.
+# 리뷰어 지침 원본: .ai/review/reviewers.md
+# Claude가 도는 job은 읽기 권한만 갖고, 게시는 Claude가 없는 publish job이 한다.
+
+on:
+  issue_comment:
+    types: [edited]
+  pull_request:
+    paths: ['backend/**']
+    types: [labeled]
+
+# 같은 PR의 요청은 순서대로 처리하고, 일반 댓글 수정은 독립된 그룹에서 건너뛴다.
+concurrency:
+  group: backend-review-${{ github.event.pull_request.number || github.event.issue.number }}-${{ ((github.event_name == 'issue_comment' && !(github.event.comment.user.login == 'github-actions[bot]' && contains(github.event.comment.body, '- [x] 재리뷰 요청'))) || (github.event.action == 'labeled' && github.event.label.name != 'claude-review')) && github.run_id || 'review' }}
+  cancel-in-progress: false
+
+env:
+  PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+
+jobs:
+  prepare:
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.type != 'Bot' &&
+       github.event.label.name == 'claude-review') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       github.event.comment.user.login == 'github-actions[bot]' &&
+       contains(github.event.changes.body.from, '<!-- backend-review-control -->') &&
+       contains(github.event.changes.body.from, '- [ ] 재리뷰 요청') &&
+       contains(github.event.comment.body, '- [x] 재리뷰 요청'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      has_diff: ${{ steps.context.outputs.has_diff }}
+      head: ${{ steps.target.outputs.head }}
+      base: ${{ steps.target.outputs.base }}
+    steps:
+      - name: Select review target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == issue_comment ]]; then
+            access=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$GITHUB_ACTOR/permission" --jq .user.permissions.push)
+            [[ "$access" == true ]] || exit 0
+          fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.state == "open" and .head.repo.full_name == $repo and .user.type != "Bot"' <<< "$pr" >/dev/null || exit 0
+          jq -r '"head=\(.head.sha)\nbase=\(.base.sha)"' <<< "$pr" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.target.outputs.head != ''
+        with:
+          ref: ${{ steps.target.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build review context
+        id: context
+        if: steps.target.outputs.head != ''
+        env:
+          BASE_SHA: ${{ steps.target.outputs.base }}
+          HEAD_SHA: ${{ steps.target.outputs.head }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CONTEXT_DIR="$RUNNER_TEMP/review-context"
+          mkdir -p "$CONTEXT_DIR"
+
+          # 리뷰 제외 파일. 원본은 .ai/review/REVIEW.md의 "리뷰 제외 파일"
+          EXCLUDES=(':(exclude,glob)backend/**/generated/**' ':(exclude,glob)backend/**/gradle-wrapper.jar')
+          git diff --find-renames --diff-filter=ACDMRTUXB "$BASE_SHA...$HEAD_SHA" -- backend/ "${EXCLUDES[@]}" \
+            > "$CONTEXT_DIR/diff.patch"
+          git diff --find-renames --diff-filter=ACDMRTUXB --name-status "$BASE_SHA...$HEAD_SHA" -- backend/ "${EXCLUDES[@]}" \
+            > "$CONTEXT_DIR/changed-files.txt"
+
+          gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title,body \
+            --jq '"# " + .title + "\n\n" + (.body // "")' > "$CONTEXT_DIR/pr.md"
+
+          # 이전 Claude 리뷰의 REVIEW_META. 재리뷰 때 지난 지적이 고쳐졌는지 확인하는 데 쓴다.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
+            | jq -s '
+                [ add[]
+                  | select(.user.login == "github-actions[bot]")
+                  | (.body // "")
+                  | capture("<!-- REVIEW_META\n(?<meta>[\\s\\S]*?)\n-->")?
+                  | .meta | fromjson?
+                  | select(.source == "claude") ]
+                | last // empty
+              ' > "$CONTEXT_DIR/previous-review.json"
+          [ -s "$CONTEXT_DIR/previous-review.json" ] || rm "$CONTEXT_DIR/previous-review.json"
+
+          # 이전 Claude 코드 줄 코멘트에 사람이 단 답글과 resolve 여부. 검증자가 반박이 합당한지 판단하는 데 쓴다.
+          gh api graphql --paginate --slurp \
+            -F owner="${GITHUB_REPOSITORY%/*}" -F repo="${GITHUB_REPOSITORY#*/}" -F number="$PR_NUMBER" \
+            -f query='
+              query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
+                repository(owner: $owner, name: $repo) {
+                  pullRequest(number: $number) {
+                    reviewThreads(first: 100, after: $endCursor) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes {
+                        isResolved
+                        path
+                        comments(first: 100) { nodes { author { login } body } }
+                      }
+                    }
+                  }
+                }
+              }' \
+            | jq '
+                [ .[].data.repository.pullRequest.reviewThreads.nodes[]
+                  | select(.comments.nodes[0].body | contains("<!-- CODEX_REVIEW_COMMENT -->"))
+                  | {
+                      title: ((.comments.nodes[0].body | capture("\\*\\*\\[[A-Za-z]+\\] (?<t>[^\\n]*?)\\*\\*")? | .t) // null),
+                      path,
+                      isResolved,
+                      replies: [ .comments.nodes[1:][]
+                        | select(.author.login != "github-actions")
+                        | { author: .author.login, body } ]
+                    }
+                  | select(.replies | length > 0) ]
+              ' > "$CONTEXT_DIR/previous-threads.json"
+          [ "$(jq length "$CONTEXT_DIR/previous-threads.json")" -gt 0 ] || rm "$CONTEXT_DIR/previous-threads.json"
+
+          if [ -s "$CONTEXT_DIR/diff.patch" ]; then
+            echo "has_diff=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_diff=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: steps.context.outputs.has_diff == 'true'
+        with:
+          name: review-context
+          path: ${{ runner.temp }}/review-context/
+
+  review:
+    env:
+      HEAD_SHA: ${{ needs.prepare.outputs.head }}
+      BASE_SHA: ${{ needs.prepare.outputs.base }}
+    needs: prepare
+    if: needs.prepare.outputs.has_diff == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - name: Review (structure)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/backend-reviewer
+        with:
+          reviewer: structure
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+      - name: Review (goal)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/backend-reviewer
+        with:
+          reviewer: goal
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+      - name: Review (impact)
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/backend-reviewer
+        with:
+          reviewer: impact
+          claude-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  verify:
+    env:
+      HEAD_SHA: ${{ needs.prepare.outputs.head }}
+      BASE_SHA: ${{ needs.prepare.outputs.base }}
+    needs: [prepare, review]
+    # 일부 리뷰어가 실패해도 남은 결과로 검증한다.
+    if: ${{ !cancelled() && needs.prepare.outputs.has_diff == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-context
+          path: ${{ runner.temp }}/review-context
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: review-result-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/review-results
+
+      - name: Require reviewer results
+        # 리뷰어가 모두 실패하면 검증할 후보가 없어 "지적 없음"으로 게시될 수 있다.
+        # 여기서 실패시켜 publisher가 "결과가 만들어지지 않았다"를 게시한다.
+        run: |
+          if ! ls "$RUNNER_TEMP"/review-results/*.json >/dev/null 2>&1; then
+            echo "::error::리뷰어 결과가 하나도 없습니다."
+            exit 1
+          fi
+
+      - name: Build prompt
+        id: input
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-results"
+          {
+            echo 'prompt<<PROMPT_EOF'
+            cat .ai/review/verifier.md
+            echo
+            echo "리뷰 입력 디렉터리: $RUNNER_TEMP/review-context"
+            echo "리뷰어 결과 디렉터리: $RUNNER_TEMP/review-results"
+            echo 'PROMPT_EOF'
+            # 재리뷰에서는 작성자가 요청한 항목이 없으면 빈 배열을 허용합니다.
+            min_points=1
+            if [ -s "$RUNNER_TEMP/review-context/previous-review.json" ]; then min_points=0; fi
+            echo "schema=$(jq -c --arg q "'" --argjson min "$min_points" '
+              .properties.review_points.minItems = $min |
+              (.. | strings) |= gsub($q; "’")
+            ' .github/codex-review-output-schema.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verify
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.input.outputs.prompt }}
+          claude_args: |
+            --model opus
+            --max-turns 60
+            --add-dir ${{ runner.temp }}/review-context
+            --add-dir ${{ runner.temp }}/review-results
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+            --json-schema '${{ steps.input.outputs.schema }}'
+
+      - name: Save result
+        env:
+          OUTPUT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/review-output"
+          if [ -n "$OUTPUT" ]; then
+            if [ -s "$RUNNER_TEMP/review-context/previous-review.json" ]; then
+              OUTPUT=$(jq '.review_points |= map(select(.point != "PR 본문과 실제 변경 사항 일치 여부"))' <<< "$OUTPUT")
+            fi
+            printf '%s' "$OUTPUT" | jq '.' > "$RUNNER_TEMP/review-output/review.json"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-output
+          path: ${{ runner.temp }}/review-output/
+
+  publish:
+    env:
+      HEAD_SHA: ${{ needs.prepare.outputs.head }}
+      BASE_SHA: ${{ needs.prepare.outputs.base }}
+    needs: [prepare, verify]
+    # 검증이 실패해도 publisher가 "결과가 만들어지지 않았다"는 코멘트를 남긴다.
+    if: ${{ !cancelled() && needs.prepare.outputs.has_diff == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASE_SHA }}
+          sparse-checkout: .github/scripts
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: review-output
+          path: ${{ runner.temp }}/review-output
+
+      - name: Publish review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_JSON: ${{ runner.temp }}/review-output/review.json
+          OUTPUT_DIR: ${{ runner.temp }}
+          REPOSITORY: ${{ github.repository }}
+          REVIEWER: claude
+          # 자동 리뷰가 승인으로 집계되지 않게 한다.
+          ALLOW_APPROVE: 'false'
+        run: |
+          current=$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json headRefOid --jq .headRefOid)
+          if [[ "$current" != "$HEAD_SHA" ]]; then
+            echo "PR 커밋이 바뀌어 게시를 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          control='<!-- backend-review-control -->'
+          body=$(printf '%s\n\n%s\n' "$control" '- [ ] 재리뷰 요청')
+          endpoint="repos/$REPOSITORY/issues"
+          id=$(gh api --paginate "$endpoint/$PR_NUMBER/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- backend-review-control -->"))) | .id' | tail -1)
+          if [[ -n "$id" ]]; then
+            REVIEW_CONTROL_URL=$(gh api -X PATCH "$endpoint/comments/$id" -f body="$body" --jq .html_url)
+          else
+            REVIEW_CONTROL_URL=$(gh api "$endpoint/$PR_NUMBER/comments" -f body="$body" --jq .html_url)
+          fi
+          export REVIEW_CONTROL_URL
+          bash .github/scripts/publish-codex-review.sh
+
+      - name: Remove rerun label
+        if: github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/claude-review" || true

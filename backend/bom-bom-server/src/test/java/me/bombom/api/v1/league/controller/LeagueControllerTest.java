@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import me.bombom.support.acceptance.AcceptanceTest;
 import me.bombom.support.acceptance.AcceptanceTestHeaders;
+import me.bombom.support.acceptance.AdditionalAcceptanceDataSet;
 import me.bombom.support.acceptance.ResetsAcceptanceData;
 import me.bombom.support.time.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +92,26 @@ class LeagueControllerTest {
             softly.assertThat(response.getString("members[2].badges.streak.tier")).isEqualTo("HUNDRED");
             softly.assertThat((Object) response.get("members[2].badges.challenge")).isNull();
             softly.assertThat((Object) response.get("members[0].badges")).isNull();
+        });
+    }
+
+    /**
+     * 활자중독(회원 3)만 봄이를 저장했다(acceptance/bomi/ranking-bomi.json).
+     */
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/bomi/ranking-bomi.json")
+    void 조원마다_봄이를_주고_저장한_적_없는_조원은_기본_모습이다() {
+        JsonPath response = get("/api/v1/leagues/GOLD/groups/2");
+
+        assertSoftly(softly -> {
+            softly.assertThat(response.getString("members.find { it.nickname == '활자중독' }.bomi.pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.hair")).isEqualTo(2);
+            softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.face")).isEqualTo(4);
+            softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.neck")).isEqualTo(9);
+            softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.pose")).isNotEmpty().containsOnly("STANDING");
+            softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.hair")).containsOnly(1);
+            softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.face")).containsOnly(3);
+            softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.neck")).containsOnlyNulls();
         });
     }
 

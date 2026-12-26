@@ -37,6 +37,7 @@ public interface ContinueReadingSnapshotRepository extends JpaRepository<Continu
 
     @Query(value = """
             SELECT
+                ranked.member_id AS memberId,
                 ranked.nickname AS nickname,
                 ranked.rank_order AS `rank`,
                 ranked.day_count AS dayCount,
@@ -97,6 +98,7 @@ public interface ContinueReadingSnapshotRepository extends JpaRepository<Continu
 
     @Query(value = """
             SELECT
+                m.id AS memberId,
                 m.nickname AS nickname,
                 rs.rank_order AS `rank`,
                 rs.day_count AS dayCount,

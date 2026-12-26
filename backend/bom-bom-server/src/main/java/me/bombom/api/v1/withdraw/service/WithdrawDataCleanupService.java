@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.service.ArticleService;
 import me.bombom.api.v1.badge.service.BadgeService;
+import me.bombom.api.v1.bomi.service.BomiService;
 import me.bombom.api.v1.bookmark.service.BookmarkService;
 import me.bombom.api.v1.challenge.service.ChallengeWithdrawService;
 import me.bombom.api.v1.coupon.service.CouponService;
@@ -50,6 +51,7 @@ public class WithdrawDataCleanupService {
     private final SignupSourceService signupSourceService;
     private final LiteracyQuizService literacyQuizService;
     private final LeagueService leagueService;
+    private final BomiService bomiService;
 
     public boolean cleanupByMemberId(Long memberId) {
         return cleanupByMemberId(memberId, null);
@@ -74,6 +76,7 @@ public class WithdrawDataCleanupService {
         isSucceeded &= runSafely("가입 경로 직접 입력", memberId, signupSourceService::clearDetailByMemberId);
         isSucceeded &= runSafely("문해력 평가 회원 연결", memberId, literacyQuizService::clearMemberIdByMemberId);
         isSucceeded &= runSafely("리그", memberId, leagueService::deleteAllByMemberId);
+        isSucceeded &= runSafely("봄이", memberId, bomiService::deleteAllByMemberId);
         return isSucceeded;
     }
 

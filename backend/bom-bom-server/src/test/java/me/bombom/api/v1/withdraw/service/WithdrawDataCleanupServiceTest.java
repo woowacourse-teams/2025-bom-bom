@@ -16,6 +16,12 @@ import me.bombom.api.v1.article.repository.ArticleArrivalNotificationRepository;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
 import me.bombom.api.v1.article.repository.ArticleRepository;
 import me.bombom.api.v1.badge.domain.StreakBadge;
+import me.bombom.api.v1.bomi.domain.Bomi;
+import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
+import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.domain.BomiPose;
+import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
+import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.badge.repository.BadgeRepository;
 import me.bombom.api.v1.challenge.domain.ChallengeComment;
 import me.bombom.api.v1.challenge.domain.ChallengeCommentLike;
@@ -93,6 +99,12 @@ class WithdrawDataCleanupServiceTest {
 
     @Autowired
     private BadgeRepository badgeRepository;
+
+    @Autowired
+    private BomiRepository bomiRepository;
+
+    @Autowired
+    private BomiItemOwnershipRepository bomiItemOwnershipRepository;
 
     @Autowired
     private CouponIssueRepository couponIssueRepository;
@@ -472,5 +484,42 @@ class WithdrawDataCleanupServiceTest {
             softly.assertThat(count.getTotal()).isZero();
             softly.assertThat(count.getAge20s()).isZero();
         });
+    }
+
+    @Test
+    void 탈퇴하면_봄이와_보유_아이템을_지우고_다른_회원의_봄이는_남긴다() {
+        // given
+        Member withdrawer = memberRepository.save(TestFixture.uniqueMemberFixture());
+        Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
+        saveBomi(withdrawer);
+        saveBomi(other);
+        bomiItemOwnershipRepository.save(BomiItemOwnership.builder()
+                .memberId(withdrawer.getId())
+                .itemId(8L)
+                .build());
+
+        // when
+        boolean isSucceeded = withdrawDataCleanupService.cleanupByMemberId(withdrawer.getId());
+
+        // then
+        assertSoftly(softly -> {
+            softly.assertThat(isSucceeded).isTrue();
+            softly.assertThat(bomiRepository.findAll()).extracting(Bomi::getMemberId).containsExactly(other.getId());
+            softly.assertThat(bomiItemOwnershipRepository.findAllByMemberId(withdrawer.getId())).isEmpty();
+        });
+    }
+
+    private void saveBomi(Member member) {
+        bomiRepository.save(Bomi.builder()
+                .memberId(member.getId())
+                .look(BomiLook.builder()
+                        .pose(BomiPose.STANDING)
+                        .hairItemId(1L)
+                        .faceItemId(3L)
+                        .topItemId(5L)
+                        .bottomItemId(6L)
+                        .shoesItemId(7L)
+                        .build())
+                .build());
     }
 }

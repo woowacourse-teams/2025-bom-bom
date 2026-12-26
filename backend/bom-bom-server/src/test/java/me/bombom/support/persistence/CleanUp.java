@@ -24,9 +24,12 @@ public class CleanUp {
     /**
      * 읽기 전용 seed 테이블. 무조건적인 Flyway seed가 존재하고 테스트가 INSERT/DELETE로 변경하지 않는 테이블만 제외한다.
      * - unsubscribe_pattern: 구독 취소 패턴 조회 테스트에서 참조만 하므로 정적 참조 seed로 취급한다.
+     * - bomi_item, bomi_item_image: 봄이 아이템 카탈로그 seed. 봄이 테스트는 seed 아이템(id 1~10)을 그대로 쓴다.
      */
     private static final Set<String> EXCLUDED_TABLES = Set.of(
-            "unsubscribe_pattern"
+            "unsubscribe_pattern",
+            "bomi_item",
+            "bomi_item_image"
     );
 
     private final EntityManager entityManager;

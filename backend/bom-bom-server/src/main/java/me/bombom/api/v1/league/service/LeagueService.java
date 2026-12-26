@@ -15,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.badge.dto.MemberBadgesFlat;
 import me.bombom.api.v1.badge.dto.response.BadgesResponse;
 import me.bombom.api.v1.badge.service.BadgeService;
+import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.service.BomiService;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
@@ -53,6 +55,7 @@ public class LeagueService {
     private final LeagueDemotionNotificationRepository leagueDemotionNotificationRepository;
     private final MemberLeagueRepository memberLeagueRepository;
     private final BadgeService badgeService;
+    private final BomiService bomiService;
     private final LeagueProperties leagueProperties;
     private final Clock clock;
 
@@ -119,6 +122,7 @@ public class LeagueService {
                 .stream()
                 .collect(toMap(LeagueMemberProfile::memberId, Function.identity(), (first, second) -> first));
         Map<Long, MemberBadgesFlat> badges = badgeService.findRepresentativeBadges(memberIds, LocalDate.now(clock));
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
         List<LeagueGroupMemberResponse> responses = new ArrayList<>();
         for (LeagueMember leagueMember : standing.ranked()) {
             LeagueMemberProfile profile = profiles.get(leagueMember.getMemberId());
@@ -130,7 +134,8 @@ public class LeagueService {
                     standing.rankOf(leagueMember.getMemberId()),
                     leagueMember,
                     profile,
-                    BadgesResponse.from(badges.get(profile.memberId()))
+                    BadgesResponse.from(badges.get(profile.memberId())),
+                    bomiLooks.get(profile.memberId())
             ));
         }
         return responses;

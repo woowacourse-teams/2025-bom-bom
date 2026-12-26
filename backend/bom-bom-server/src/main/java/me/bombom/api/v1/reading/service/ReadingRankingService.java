@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import me.bombom.api.v1.badge.dto.MemberBadgesFlat;
 import me.bombom.api.v1.badge.dto.response.BadgesResponse;
 import me.bombom.api.v1.badge.service.BadgeService;
+import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.service.BomiService;
 import me.bombom.api.v1.league.domain.LeagueTier;
 import me.bombom.api.v1.league.domain.MemberLeague;
 import me.bombom.api.v1.league.repository.MemberLeagueRepository;
@@ -41,6 +43,7 @@ public class ReadingRankingService {
     private final MonthlyReadingRankHistoryRepository monthlyReadingRankHistoryRepository;
     private final YearlyReadingRepository yearlyReadingRepository;
     private final BadgeService badgeService;
+    private final BomiService bomiService;
     private final MemberLeagueRepository memberLeagueRepository;
     private final Clock clock;
 
@@ -58,12 +61,14 @@ public class ReadingRankingService {
                 .toList();
         Map<Long, LeagueTier> leagueTiers = findLeagueTiers(memberIds);
         Map<Long, MemberBadgesFlat> badges = badgeService.findRepresentativeBadges(memberIds, today);
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
         return new RookieReadingRankingResponse(rookies.stream()
                 .map(rookie -> RookieReadingRankResponse.of(
                         rookie,
                         previousRanks.compare(rookie.rank(), rookie.previousRank()),
                         leagueTiers.get(rookie.memberId()),
-                        BadgesResponse.from(badges.get(rookie.memberId()))
+                        BadgesResponse.from(badges.get(rookie.memberId())),
+                        bomiLooks.get(rookie.memberId())
                 ))
                 .toList());
     }
@@ -82,6 +87,7 @@ public class ReadingRankingService {
         Map<Long, BestMonthlyRank> bestMonthlyRanks = findBestMonthlyRanks(memberIds, period);
         Map<Long, LeagueTier> leagueTiers = findLeagueTiers(memberIds);
         Map<Long, MemberBadgesFlat> badges = badgeService.findRepresentativeBadges(memberIds, today);
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
         return YearlyReadingRankingResponse.of(
                 period,
                 yearlyReadingRepository.findYearlyTotal(period.year(), !period.isClosed()),
@@ -90,7 +96,8 @@ public class ReadingRankingService {
                                 reader,
                                 bestMonthlyRanks.get(reader.memberId()),
                                 leagueTiers.get(reader.memberId()),
-                                BadgesResponse.from(badges.get(reader.memberId()))
+                                BadgesResponse.from(badges.get(reader.memberId())),
+                                bomiLooks.get(reader.memberId())
                         ))
                         .toList()
         );

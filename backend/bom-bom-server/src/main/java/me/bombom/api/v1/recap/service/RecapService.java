@@ -114,7 +114,7 @@ public class RecapService {
             if (categories.size() == 4) {
                 break;
             }
-            if (!"기타".equals(row.name())) {
+            if (!"기타".equals(row.originalName())) {
                 int count = Math.toIntExact(row.count());
                 categories.add(new Category(row.id(), row.name(), count));
                 other -= count;

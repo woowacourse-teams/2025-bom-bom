@@ -76,6 +76,18 @@ class RecapControllerTest {
     }
 
     @Test
+    @ResetsAcceptanceData
+    void 영어_리캡에서_기타와_미분류_기록을_한_항목으로_합산한다(@Autowired JdbcTemplate jdbc) {
+        jdbc.update("UPDATE category SET name = '기타' WHERE id = 2");
+        jdbc.update("INSERT INTO category_translation (category_id, language, name) VALUES (2, 'en', 'Other')");
+        jdbc.update("UPDATE article_read_history SET category_id = 99 WHERE article_id = 2");
+
+        get("?language=en", "2026-02-01", "2026-02-28").statusCode(200)
+                .body("reading.categories.name", contains("경제", "Other"))
+                .body("reading.categories.readCount", contains(4, 6));
+    }
+
+    @Test
     void 지원하지_않는_리캡_언어는_거절한다() {
         get("?language=fr", "2026-02-01", "2026-02-28").statusCode(400);
     }

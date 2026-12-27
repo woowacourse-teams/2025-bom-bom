@@ -137,6 +137,9 @@ class RecapControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "",
+            "startDate=&endDate=2026-01-03",
+            "startDate=2026-01-01&endDate=",
             "startDate=2026-01-01&startDate=2026-01-02&endDate=2026-01-03",
             "startDate=2026-01-01&endDate=2026-01-03&endDate=2026-01-03",
             "startDate=2026-01-01",
@@ -147,7 +150,7 @@ class RecapControllerTest {
     void 노출_여부와_상세_조회에서_잘못된_날짜를_거절한다(String query) {
         for (String path : new String[]{PATH, PATH + "/visibility"}) {
             RestAssured.given().header(MEMBER_ID, 1L)
-                    .get(path + "?" + query)
+                    .get(query.isEmpty() ? path : path + "?" + query)
                     .then().statusCode(400).body("code", equalTo("M001"));
         }
     }

@@ -18,7 +18,8 @@ class LeagueDemotionMessageBuilderTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "GOLD     | 오늘 하나만 읽으면 주 3일 보너스 50 XP, 골드를 지켜요.",
-            "PLATINUM | 오늘 하나만 읽으면 주 3일 보너스 50 XP, 플래티넘을 지켜요."
+            "PLATINUM | 오늘 하나만 읽으면 주 3일 보너스 50 XP, 플래티넘을 지켜요.",
+            "VIBRANIUM | 오늘 하나만 읽으면 주 3일 보너스 50 XP, 오로라를 지켜요."
     })
     void 지키려는_단계를_넣어_메시지를_만든다(LeagueTier tier, String content) {
         LeagueDemotionNotification notification = LeagueDemotionNotification.builder()

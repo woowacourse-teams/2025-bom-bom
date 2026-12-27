@@ -9,6 +9,7 @@ import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.newsletter.domain.Newsletter;
+import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
 import me.bombom.api.v1.newsletter.dto.CategoryResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
@@ -22,8 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NewsletterService {
 
-    private static final int SUSPENDED_HIDDEN_AFTER_MONTHS = 6;
-
     private final NewsletterRepository newsletterRepository;
     private final Clock clock;
 
@@ -33,7 +32,7 @@ public class NewsletterService {
             Long categoryId,
             Language language
     ) {
-        LocalDate suspendedHiddenThresholdDate = getSuspendedHiddenThresholdDate();
+        LocalDate suspendedHiddenThresholdDate = NewsletterPublicationStatus.suspendedVisibilityCutoff(clock);
         List<NewsletterResponse> allNewsletters = newsletterRepository.findNewslettersInfo(
                 memberId,
                 includeSuspended,
@@ -61,10 +60,6 @@ public class NewsletterService {
                         .addContext(ErrorContextKeys.ENTITY_TYPE, "newsletter")
                         .addContext(ErrorContextKeys.OPERATION, "getNewsletter")
                         .addContext(ErrorContextKeys.NEWSLETTER_ID, id));
-    }
-
-    private LocalDate getSuspendedHiddenThresholdDate() {
-        return LocalDate.now(clock).minusMonths(SUSPENDED_HIDDEN_AFTER_MONTHS);
     }
 
     private List<NewsletterResponse> getCategoryFilteredNewsletters(Long categoryId, List<NewsletterResponse> allNewsletters) {

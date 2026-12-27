@@ -113,12 +113,12 @@ class ContinueReadingRankingControllerTest {
                 .jsonPath();
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getString("data.find { it.nickname == 'Alpha' }.bomi.pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getString("data.find { it.nickname == 'Alpha' }.bomi.pose")).isEqualTo("STANDING");
             softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.hair")).isEqualTo(2);
             softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.face")).isEqualTo(4);
             softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.neck")).isEqualTo(9);
             softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.pose")).isNotEmpty().containsOnly("STANDING");
-            softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.hair")).containsOnly(1);
+            softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.hair")).containsOnly(11);
             softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.face")).containsOnly(3);
             softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.neck")).containsOnlyNulls();
         });

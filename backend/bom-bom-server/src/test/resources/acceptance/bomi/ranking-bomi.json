@@ -1,0 +1,17 @@
+{
+  "bomi": [
+    {
+      "id": 1,
+      "member_id": 3,
+      "pose": "BOMBOM",
+      "hair_item_id": 2,
+      "face_item_id": 4,
+      "top_item_id": 5,
+      "bottom_item_id": 6,
+      "shoes_item_id": 7,
+      "neck_item_id": 9,
+      "created_at": "${CURRENT_DATE_TIME}",
+      "updated_at": "${CURRENT_DATE_TIME}"
+    }
+  ]
+}

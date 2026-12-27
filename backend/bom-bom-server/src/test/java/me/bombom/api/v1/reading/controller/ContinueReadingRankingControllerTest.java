@@ -5,6 +5,7 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +94,34 @@ class ContinueReadingRankingControllerTest {
                 .get("/api/v1/members/me/reading/streak/rank")
                 .then()
                 .statusCode(400);
+    }
+
+    /**
+     * Alpha(회원 3)만 봄이를 저장했다(acceptance/bomi/ranking-bomi.json).
+     */
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/bomi/ranking-bomi.json")
+    void 순위의_회원마다_봄이를_주고_저장한_적_없는_회원은_기본_모습이다() {
+        JsonPath response = RestAssured.given()
+                .accept(ContentType.JSON)
+                .queryParam("limit", 10)
+                .when()
+                .get("/api/v1/members/me/reading/streak/rank")
+                .then()
+                .statusCode(200)
+                .extract()
+                .jsonPath();
+
+        assertSoftly(softly -> {
+            softly.assertThat(response.getString("data.find { it.nickname == 'Alpha' }.bomi.pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.hair")).isEqualTo(2);
+            softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.face")).isEqualTo(4);
+            softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.neck")).isEqualTo(9);
+            softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.pose")).isNotEmpty().containsOnly("STANDING");
+            softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.hair")).containsOnly(1);
+            softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.face")).containsOnly(3);
+            softly.assertThat(response.getList("data.findAll { it.nickname != 'Alpha' }.bomi.items.neck")).containsOnlyNulls();
+        });
     }
 
     private static List<Map<String, Object>> getRanking(int limit) {

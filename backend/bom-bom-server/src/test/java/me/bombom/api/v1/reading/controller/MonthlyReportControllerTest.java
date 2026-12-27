@@ -21,6 +21,21 @@ class MonthlyReportControllerTest {
     private static final long MEMBER_ID_VALUE = 1L;
 
     @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 월별_카테고리_통계는_번역해도_순서와_편수를_유지한다() {
+        RestAssured.given()
+                .header(MEMBER_ID, MEMBER_ID_VALUE)
+                .queryParams(Map.of("year", 2026, "month", 6, "language", "en"))
+                .when()
+                .get("/api/v1/members/me/category-stats")
+                .then()
+                .statusCode(200)
+                .body("categories.id", contains(2, 1))
+                .body("categories.name", contains("테크", "Economy"))
+                .body("categories.count", contains(2, 1));
+    }
+
+    @Test
     void 월간_읽기_캘린더를_조회한다() {
         List<Map<String, Object>> response = getReadingCalendar(2026, 6);
 

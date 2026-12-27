@@ -67,10 +67,24 @@ class RecapControllerTest {
         get("", "2026-02-01", "2026-02-28").statusCode(200)
                 .body("reading.topNewsletters.name", contains("뉴스픽", "IT타임즈"));
         get("?language=en", "2026-02-01", "2026-02-28").statusCode(200)
+                .body("reading.categories.name", contains("Economy", "테크"))
+                .body("reading.categories.readCount", contains(5, 5))
                 .body("reading.topNewsletters.name", contains("News Pick", "IT타임즈"))
                 .body("reading.topNewsletters.newsletterId", contains(1, 2))
                 .body("reading.topNewsletters.readCount", contains(5, 5))
                 .body("reading.articleCount", equalTo(10));
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 영어_리캡에서_기타와_미분류_기록을_한_항목으로_합산한다(@Autowired JdbcTemplate jdbc) {
+        jdbc.update("UPDATE category SET name = '기타' WHERE id = 2");
+        jdbc.update("INSERT INTO category_translation (category_id, language, name) VALUES (2, 'en', 'Other')");
+        jdbc.update("UPDATE article_read_history SET category_id = 99 WHERE article_id = 2");
+
+        get("?language=en", "2026-02-01", "2026-02-28").statusCode(200)
+                .body("reading.categories.name", contains("경제", "Other"))
+                .body("reading.categories.readCount", contains(4, 6));
     }
 
     @Test

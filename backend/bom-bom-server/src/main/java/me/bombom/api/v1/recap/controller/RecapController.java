@@ -33,11 +33,11 @@ public class RecapController {
             @Parameter(name = "endDate", required = true, example = "2026-12-26")
     })
     @GetMapping("/visibility")
-    public ResponseEntity<Boolean> visibility(
+    public ResponseEntity<Boolean> checkVisibility(
             @LoginMember Member member,
             @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params
     ) {
-        return privateResponse(service.visible(member, RecapPeriod.from(params, LocalDateTime.now(clock))));
+        return privateResponse(service.checkVisibility(member, RecapPeriod.from(params, LocalDateTime.now(clock))));
     }
 
     @Operation(summary = "기간별 리캡 조회", parameters = {
@@ -45,11 +45,11 @@ public class RecapController {
             @Parameter(name = "endDate", required = true, example = "2026-12-26")
     })
     @GetMapping
-    public ResponseEntity<RecapResponse> recap(
+    public ResponseEntity<RecapResponse> summarizeRecap(
             @LoginMember Member member,
             @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params
     ) {
-        return privateResponse(service.get(member, RecapPeriod.from(params, LocalDateTime.now(clock))));
+        return privateResponse(service.summarizeRecap(member, RecapPeriod.from(params, LocalDateTime.now(clock))));
     }
 
     private <T> ResponseEntity<T> privateResponse(T body) {

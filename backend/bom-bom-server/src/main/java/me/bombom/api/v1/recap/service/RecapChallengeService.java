@@ -23,7 +23,7 @@ class RecapChallengeService {
     private final ChallengeParticipantRepository participantRepository;
     private final ChallengeDailyResultRepository dailyResultRepository;
 
-    RecapChallenge get(long member, RecapPeriod period) {
+    RecapChallenge summarizeChallenges(long member, RecapPeriod period) {
         var entries = participantRepository.findParticipationsInPeriod(
                 member, period.start(), period.end(), period.endExclusive());
         if (entries.isEmpty()) {

@@ -42,7 +42,7 @@ class RecapChallengeServiceTest {
                 participation(4, "2026-12-31", 18, true)
         );
 
-        var challenge = service.get(1L, PERIOD);
+        var challenge = service.summarizeChallenges(1L, PERIOD);
 
         assertThat(challenge.participatedCount()).isEqualTo(4);
         assertThat(challenge.completedCount()).isEqualTo(2);
@@ -54,7 +54,7 @@ class RecapChallengeServiceTest {
     void 참여하지_않으면_일별_기록을_조회하지_않고_빈_집계를_반환한다() {
         givenParticipations();
 
-        assertThat(service.get(1L, PERIOD)).isEqualTo(new RecapChallenge(0, 0, 0, 0, List.of()));
+        assertThat(service.summarizeChallenges(1L, PERIOD)).isEqualTo(new RecapChallenge(0, 0, 0, 0, List.of()));
         verifyNoInteractions(results);
     }
 
@@ -66,7 +66,7 @@ class RecapChallengeServiceTest {
         );
         given(results.countAttendanceDays(List.of(1L, 2L), PERIOD.start(), PERIOD.end())).willReturn(17);
 
-        assertThat(service.get(1L, PERIOD)).isEqualTo(new RecapChallenge(2, 0, 17, 0, List.of()));
+        assertThat(service.summarizeChallenges(1L, PERIOD)).isEqualTo(new RecapChallenge(2, 0, 17, 0, List.of()));
     }
 
     private void givenParticipations(ChallengeParticipationFlat... entries) {

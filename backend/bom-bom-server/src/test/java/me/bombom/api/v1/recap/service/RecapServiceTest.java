@@ -51,8 +51,8 @@ class RecapServiceTest {
     void 가입한_지_한_달이_안_되면_활동_기록을_조회하지_않는다() {
         given(member.getCreatedAt()).willReturn(LocalDateTime.of(2026, 11, 27, 0, 0));
 
-        assertThat(service.visible(member, PERIOD)).isFalse();
-        assertThatThrownBy(() -> service.get(member, PERIOD)).isInstanceOf(CIllegalArgumentException.class);
+        assertThat(service.checkVisibility(member, PERIOD)).isFalse();
+        assertThatThrownBy(() -> service.summarizeRecap(member, PERIOD)).isInstanceOf(CIllegalArgumentException.class);
         verifyNoInteractions(reads, bookmarks, highlights, challenges);
     }
 
@@ -60,7 +60,7 @@ class RecapServiceTest {
     void 아홉_편만_읽으면_보관함과_챌린지를_조회하지_않는다() {
         givenReadCount(9);
 
-        assertThatThrownBy(() -> service.get(member, PERIOD)).isInstanceOf(CIllegalArgumentException.class);
+        assertThatThrownBy(() -> service.summarizeRecap(member, PERIOD)).isInstanceOf(CIllegalArgumentException.class);
         verifyNoInteractions(bookmarks, highlights, challenges);
     }
 
@@ -77,7 +77,7 @@ class RecapServiceTest {
                         new CategoryReadCount(6L, "여행", 1)
                 ));
 
-        var reading = service.get(member, PERIOD).reading();
+        var reading = service.summarizeRecap(member, PERIOD).reading();
 
         assertThat(reading.categories()).containsExactly(
                 new Category(1L, "경제", 6), new Category(3L, "사회", 4),

@@ -40,7 +40,7 @@ public class RecapService {
     private final HighlightRepository highlightRepository;
     private final RecapChallengeService challenges;
 
-    public boolean visible(Member member, RecapPeriod period) {
+    public boolean checkVisibility(Member member, RecapPeriod period) {
         return eligible(member, period) && readHistoryRepository.findReadMarkerAtOffset(
                 member.getId(), period.start().atStartOfDay(), period.endExclusive(), MINIMUM_READS - 1
         ).isPresent();
@@ -53,7 +53,7 @@ public class RecapService {
         return period.eligibleSince(member.getCreatedAt());
     }
 
-    public RecapResponse get(Member member, RecapPeriod period) {
+    public RecapResponse summarizeRecap(Member member, RecapPeriod period) {
         if (!eligible(member, period)) {
             throw new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND);
         }
@@ -74,7 +74,7 @@ public class RecapService {
         var categories = categories(readHistoryRepository.countReadsByCategory(id, start, end), total);
         var reading = new Reading(total, newsletters.size(), fillMonths(counts, period), top, categories);
         return new RecapResponse(reading, bookmarks(id, start, end), highlights(id, start, end),
-                challenges.get(id, period));
+                challenges.summarizeChallenges(id, period));
     }
 
     private Bookmarks bookmarks(long id, LocalDateTime start, LocalDateTime end) {

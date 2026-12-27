@@ -5,6 +5,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
 import me.bombom.api.v1.bookmark.repository.BookmarkRepository;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.reading.domain.MonthlyPeriod;
 import me.bombom.api.v1.reading.dto.DailyReadCount;
@@ -35,6 +36,9 @@ public class MonthlyReportService {
     }
 
     public ReadingDashboardResponse getReadingDashboard(Member member, MonthlyReportDashboardRequest request) {
+        Language language = request.language() == null || request.language().isEmpty()
+                ? Language.KO
+                : Language.fromQuery(request.language());
         YearMonth targetMonth = YearMonth.of(request.year(), request.month());
         MonthlyPeriod currentPeriod = MonthlyPeriod.from(targetMonth);
         MonthlyPeriod previousPeriod = MonthlyPeriod.from(targetMonth.minusMonths(1));
@@ -46,7 +50,8 @@ public class MonthlyReportService {
         List<FrequentReadNewsletter> frequentReadNewsletters = findFrequentReadNewsletters(
                 member,
                 currentPeriod,
-                request.limit()
+                request.limit(),
+                language
         );
 
         return responseMapper.toReadingDashboard(
@@ -89,14 +94,16 @@ public class MonthlyReportService {
     private List<FrequentReadNewsletter> findFrequentReadNewsletters(
             Member member,
             MonthlyPeriod period,
-            int limit
+            int limit,
+            Language language
     ) {
         return articleReadHistoryRepository.findFrequentReadNewsletters(
                 member.getId(),
                 period.start(),
                 period.end(),
                 limit,
-                false
+                false,
+                language.code()
         );
     }
 }

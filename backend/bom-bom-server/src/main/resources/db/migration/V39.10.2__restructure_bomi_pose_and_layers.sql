@@ -1,0 +1,47 @@
+-- 봄이 포즈를 서있기(STANDING) 하나로 줄이고, 맨몸 레이어를 분리하고, 기본 헤어를 정리한다(BOM-1358).
+
+-- 1. 봄봄 보기(BOMBOM) 포즈를 없앤다. 이 포즈로 저장한 회원은 서있기로 옮기고, 포즈 이미지는 지운다.
+-- BomiPose에서 BOMBOM을 지워 서버가 이 값을 읽지 못하므로, 두 표 모두 BOMBOM 행이 남으면 안 된다.
+UPDATE bomi SET pose = 'STANDING', updated_at = NOW(6) WHERE pose = 'BOMBOM';
+DELETE FROM bomi_item_image WHERE pose = 'BOMBOM';
+
+-- 2. 맨몸(BODY)을 추가한다. 지금까지 헤어가 얼굴을, 소매가 손을, 하의·신발이 다리를 함께 그려
+-- 반바지·치마·반팔처럼 몸이 드러나는 옷을 만들 수 없었다. 피부는 모두 맨몸 한 장에 두고,
+-- 아이템은 천과 소품만 그린다. 맨몸은 착용 슬롯이 아니라 모든 봄이 맨 아래에 항상 깔린다.
+INSERT INTO bomi_item (id, name, slot, is_basic, is_default, created_at, updated_at) VALUES
+    (13, '기본 맨몸', 'BODY', TRUE, TRUE, NOW(6), NOW(6));
+
+-- 3. 기본 헤어가 남녀 2개씩으로 늘어 기존 헤어 이름에 번호를 붙인다.
+UPDATE bomi_item SET name = '여자 기본 헤어 1', updated_at = NOW(6) WHERE id = 1;
+UPDATE bomi_item SET name = '남자 기본 헤어 1', updated_at = NOW(6) WHERE id = 2;
+
+INSERT INTO bomi_item (id, name, slot, is_basic, is_default, created_at, updated_at) VALUES
+    (11, '남자 기본 헤어 2', 'HAIR', TRUE, FALSE, NOW(6), NOW(6)),
+    (12, '여자 기본 헤어 2', 'HAIR', TRUE, FALSE, NOW(6), NOW(6));
+
+-- 4. 피부를 뺀 새 이미지로 바꾼다. 브라우저 캐시 때문에 같은 이름으로 덮어쓰지 않고 새 이름(-v2)으로 올렸다.
+UPDATE bomi_item_image
+SET image_url = CASE
+        WHEN item_id = 1 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-1-v2.avif'
+        WHEN item_id = 2 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-male-1-v2.avif'
+        WHEN item_id = 5 AND z_index = 30 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-v2.avif'
+        WHEN item_id = 5 AND z_index = 40 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-sleeve-standing-v2.avif'
+        WHEN item_id = 6 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/bottom-basic-pants-v2.avif'
+        WHEN item_id = 7 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/shoes-basic-v2.avif'
+    END,
+    updated_at = NOW(6)
+WHERE pose = 'STANDING'
+  AND role = 'BASE'
+  AND ((item_id = 1 AND z_index = 50)
+    OR (item_id = 2 AND z_index = 50)
+    OR (item_id = 5 AND z_index IN (30, 40))
+    OR (item_id = 6 AND z_index = 20)
+    OR (item_id = 7 AND z_index = 10));
+
+-- z_index 기준: 뒷머리 5, 맨몸 7, 신발 10, 하의 20, 상의 몸통 30, 상의 소매 40, 등 45, 헤어 50, 표정 60(깜빡임 61), 목 70, 머리 80
+-- 뒷머리는 긴 머리에서 몸 뒤로 내려오는 부분이라 맨몸보다 아래에 깐다.
+INSERT INTO bomi_item_image (item_id, pose, role, image_url, z_index, created_at, updated_at) VALUES
+    (13, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/body-base.avif', 7, NOW(6), NOW(6)),
+    (11, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-male-2-v2.avif', 50, NOW(6), NOW(6)),
+    (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-back.avif', 5, NOW(6), NOW(6)),
+    (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-v2.avif', 50, NOW(6), NOW(6));

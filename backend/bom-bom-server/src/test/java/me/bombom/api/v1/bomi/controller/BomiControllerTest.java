@@ -36,7 +36,7 @@ class BomiControllerTest {
                 .jsonPath();
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getList("id", Long.class)).hasSize(12);
+            softly.assertThat(response.getList("id", Long.class)).hasSize(13);
             softly.assertThat(response.getString("[4].name")).isEqualTo("기본 연두 스웨터");
             softly.assertThat(response.getString("[4].slot")).isEqualTo("TOP");
             softly.assertThat(response.getBoolean("[4].isBasic")).isTrue();
@@ -45,7 +45,7 @@ class BomiControllerTest {
             softly.assertThat(response.getString("[4].images[0].role")).isEqualTo("BASE");
             softly.assertThat(response.getInt("[4].images[0].zIndex")).isEqualTo(30);
             softly.assertThat(response.getString("[4].images[0].imageUrl"))
-                    .isEqualTo("https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater.avif");
+                    .isEqualTo("https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-v2.avif");
         });
     }
 

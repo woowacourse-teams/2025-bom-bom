@@ -12,6 +12,7 @@ import me.bombom.api.v1.bomi.domain.BomiImageRole;
 import me.bombom.api.v1.bomi.domain.BomiItem;
 import me.bombom.api.v1.bomi.domain.BomiItemImage;
 import me.bombom.api.v1.bomi.domain.BomiPose;
+import me.bombom.api.v1.bomi.domain.BomiSlot;
 import me.bombom.support.integration.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,15 @@ class BomiSeedTest {
         List<BomiItem> items = bomiItemRepository.findAll();
 
         assertThatCode(() -> new BomiCatalog(items).defaultLook()).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 맨몸_기본_아이템이_정확히_하나다() {
+        List<BomiItem> bodies = bomiItemRepository.findAll().stream()
+                .filter(item -> item.getSlot() == BomiSlot.BODY && item.isDefault())
+                .toList();
+
+        assertThat(bodies).hasSize(1);
     }
 
     @Test

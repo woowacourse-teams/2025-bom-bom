@@ -21,12 +21,14 @@ import org.springframework.data.repository.query.Param;
 
 public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadHistory, Long> {
 
-    @Query("""
-            SELECT h.id FROM ArticleReadHistory h
-            WHERE h.memberId = :memberId AND h.readAt >= :start AND h.readAt < :end
-            ORDER BY h.readAt LIMIT 1 OFFSET :offset
-            """)
-    Optional<Long> findReadIdAtOffset(
+    // 기간 내 기록이 기준 편수 이상인지 확인하므로 읽은 순서로 정렬하지 않는다.
+    @Query(value = """
+            SELECT 1
+            FROM article_read_history
+            WHERE member_id = :memberId AND read_at >= :start AND read_at < :end
+            LIMIT 1 OFFSET :offset
+            """, nativeQuery = true)
+    Optional<Integer> findReadMarkerAtOffset(
             @Param("memberId") Long memberId,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,

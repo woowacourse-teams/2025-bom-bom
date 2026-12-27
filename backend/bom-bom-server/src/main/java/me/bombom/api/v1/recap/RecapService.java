@@ -39,7 +39,7 @@ class RecapService {
     private final RecapChallengeService challenges;
 
     public boolean visible(Member member, RecapPeriod period) {
-        return eligible(member, period) && readHistoryRepository.findReadIdAtOffset(
+        return eligible(member, period) && readHistoryRepository.findReadMarkerAtOffset(
                 member.getId(), period.start().atStartOfDay(), period.endExclusive(), MINIMUM_READS - 1
         ).isPresent();
     }

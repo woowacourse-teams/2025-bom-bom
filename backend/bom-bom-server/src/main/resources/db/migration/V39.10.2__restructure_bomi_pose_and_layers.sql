@@ -49,7 +49,7 @@ WHERE pose = 'STANDING'
 -- z_index 기준: 뒷머리 5, 맨몸 7, 신발 10, 하의 20, 상의 몸통 30, 상의 소매 40, 등 45, 헤어 50, 표정 60(깜빡임 61), 목 70, 머리 80
 -- 뒷머리는 긴 머리에서 몸 뒤로 내려오는 부분이라 맨몸보다 아래에 깐다.
 INSERT INTO bomi_item_image (item_id, pose, role, image_url, z_index, created_at, updated_at) VALUES
-    (13, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/body-base-v2.avif', 7, NOW(6), NOW(6)),
+    (13, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/body-base.avif', 7, NOW(6), NOW(6)),
     (11, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-1-v2.avif', 50, NOW(6), NOW(6)),
     (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-back.avif', 5, NOW(6), NOW(6)),
     (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-v3.avif', 50, NOW(6), NOW(6));

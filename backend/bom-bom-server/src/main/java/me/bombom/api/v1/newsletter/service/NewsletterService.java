@@ -10,10 +10,12 @@ import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.newsletter.domain.Newsletter;
 import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
+import me.bombom.api.v1.newsletter.dto.CategoryNameResponse;
 import me.bombom.api.v1.newsletter.dto.CategoryResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
 import me.bombom.api.v1.newsletter.dto.NewslettersResponse;
+import me.bombom.api.v1.newsletter.repository.CategoryRepository;
 import me.bombom.api.v1.newsletter.repository.NewsletterRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class NewsletterService {
 
     private final NewsletterRepository newsletterRepository;
+    private final CategoryRepository categoryRepository;
     private final Clock clock;
+
+    public List<CategoryNameResponse> getCategoryNames(Language language) {
+        return categoryRepository.findCategoryNames(language.code());
+    }
 
     public NewslettersResponse getNewsletters(
             Long memberId,

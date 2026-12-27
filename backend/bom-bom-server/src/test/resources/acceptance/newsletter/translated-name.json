@@ -1,4 +1,8 @@
 {
+  "category_translation": [
+    {"category_id": 1, "language": "en", "name": "Economy"},
+    {"category_id": 2, "language": "en", "name": "  "}
+  ],
   "newsletter_translation": [
     {
       "newsletter_id": 1,

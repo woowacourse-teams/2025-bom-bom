@@ -51,10 +51,12 @@ public interface MyPageControllerApi {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "마이페이지 월별 카테고리 통계 조회 성공"),
-            @ApiResponse(responseCode = "400", description = "잘못된 연·월 파라미터 요청", content = @Content)
+            @ApiResponse(responseCode = "400", description = "잘못된 연·월 또는 언어", content = @Content)
     })
     CategoryStatsResponse getCategoryStats(
             @Parameter(hidden = true) @LoginMember Member member,
-            @Valid @ModelAttribute @ParameterObject MonthlyReportRequest request
+            @Valid @ModelAttribute @ParameterObject MonthlyReportRequest request,
+            @Parameter(description = "카테고리 표시 언어", schema = @Schema(allowableValues = {"ko", "en"}, defaultValue = "ko"))
+            @RequestParam(defaultValue = "ko") String language
     );
 }

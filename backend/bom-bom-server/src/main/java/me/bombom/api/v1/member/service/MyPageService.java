@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
@@ -54,11 +55,12 @@ public class MyPageService {
         ));
     }
 
-    public CategoryStatsResponse getCategoryStats(Member member, MonthlyReportRequest request) {
+    public CategoryStatsResponse getCategoryStats(Member member, MonthlyReportRequest request, Language language) {
         YearMonth yearMonth = YearMonth.of(request.year(), request.month());
         LocalDateTime start = yearMonth.atDay(1).atStartOfDay();
         LocalDateTime end = yearMonth.plusMonths(1).atDay(1).atStartOfDay();
         List<CategoryReadCount> categoryReadCounts = articleReadHistoryRepository.countReadsByCategory(
+                language.code(),
                 member.getId(),
                 start,
                 end

@@ -35,6 +35,20 @@ class NewsletterControllerTest {
 
     @Test
     @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 카테고리_번역이_비었거나_없으면_원래_이름을_반환한다() {
+        RestAssured.get("/api/v1/newsletters/categories?language=en").then()
+                .statusCode(200)
+                .body("id", equalTo(List.of(1, 2, 3)))
+                .body("originalName", equalTo(List.of("경제", "테크", "푸드")))
+                .body("name", equalTo(List.of("Economy", "테크", "푸드")));
+        RestAssured.get("/api/v1/newsletters/categories").then()
+                .statusCode(200)
+                .body("name", equalTo(List.of("경제", "테크", "푸드")));
+        RestAssured.get("/api/v1/newsletters/categories?language=fr").then().statusCode(400);
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
     void 영어_목록에서_이름만_번역된_뉴스레터는_한국어_설명을_반환한다() {
         var result = requestNewsletters(Map.of("language", "en"), false);
 
@@ -43,6 +57,7 @@ class NewsletterControllerTest {
                 .singleElement()
                 .satisfies(newsletter -> {
                     assertThat(newsletter.get("name")).isEqualTo("News Pick");
+                    assertThat(newsletter.get("category")).isEqualTo("Economy");
                     assertThat(newsletter.get("description")).isEqualTo("설명");
                 });
     }
@@ -57,6 +72,8 @@ class NewsletterControllerTest {
                 .then()
                 .statusCode(200)
                 .body("name", equalTo("News Pick"))
+                .body("categoryId", equalTo(1))
+                .body("category", equalTo("Economy"))
                 .body("description", equalTo("설명"));
     }
 

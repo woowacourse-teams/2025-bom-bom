@@ -1,0 +1,30 @@
+{
+  "member": [
+    {"id": 2, "provider": "provider", "provider_id": "second-member", "email": "second@bombom.news", "nickname": "다른회원", "gender": "FEMALE", "role_id": 1, "created_at": "2026-01-31 17:00:00", "updated_at": "${CURRENT_DATE_TIME}"}
+  ],
+  "article": [
+    {"id": 2, "title": "글 2", "contents": "<h1>아티클</h1>", "contents_text": "아티클", "thumbnail_url": "https://example.com/images/thumb.png", "expected_read_time": 5, "contents_summary": "요약", "is_read": false, "member_id": 1, "newsletter_id": 1, "arrived_date_time": "2025-07-15 09:55:00"},
+    {"id": 3, "title": "글 3", "contents": "<h1>아티클</h1>", "contents_text": "아티클", "thumbnail_url": "https://example.com/images/thumb.png", "expected_read_time": 5, "contents_summary": "요약", "is_read": false, "member_id": 1, "newsletter_id": 1, "arrived_date_time": "2025-07-15 09:55:00"},
+    {"id": 4, "title": "글 4", "contents": "<h1>아티클</h1>", "contents_text": "아티클", "thumbnail_url": "https://example.com/images/thumb.png", "expected_read_time": 5, "contents_summary": "요약", "is_read": false, "member_id": 1, "newsletter_id": 1, "arrived_date_time": "2025-07-15 09:55:00"},
+    {"id": 5, "title": "글 5", "contents": "<h1>아티클</h1>", "contents_text": "아티클", "thumbnail_url": "https://example.com/images/thumb.png", "expected_read_time": 5, "contents_summary": "요약", "is_read": false, "member_id": 2, "newsletter_id": 1, "arrived_date_time": "2025-07-15 09:55:00"}
+  ],
+  "article_read_history": [
+    {"id": 12, "member_id": 1, "article_id": 12, "newsletter_id": 2, "category_id": 2, "read_at": "2026-12-25 09:00:00"},
+    {"id": 13, "member_id": 1, "article_id": 13, "newsletter_id": 2, "category_id": 2, "read_at": "2026-12-26 23:59:59"},
+    {"id": 14, "member_id": 1, "article_id": 14, "newsletter_id": 2, "category_id": 2, "read_at": "2026-12-27 00:00:00"},
+    {"id": 15, "member_id": 2, "article_id": 15, "newsletter_id": 2, "category_id": 2, "read_at": "2026-12-26 23:59:59"}
+  ],
+  "bookmark": [
+    {"id": 2, "member_id": 1, "article_id": 2, "created_at": "2026-12-25 09:00:00", "updated_at": "2026-12-25 09:00:00"},
+    {"id": 3, "member_id": 1, "article_id": 3, "created_at": "2026-12-26 23:59:59", "updated_at": "2026-12-26 23:59:59"},
+    {"id": 4, "member_id": 1, "article_id": 4, "created_at": "2026-12-27 00:00:00", "updated_at": "2026-12-27 00:00:00"},
+    {"id": 5, "member_id": 2, "article_id": 5, "created_at": "2026-12-26 23:59:59", "updated_at": "2026-12-26 23:59:59"}
+  ],
+  "highlight": [
+    {"id": 2, "member_id": 1, "article_id": 2, "newsletter_id": 1, "start_offset": 0, "startxpath": "div[0]/p[0]", "end_offset": 10, "endxpath": "div[0]/p[0]", "color": "#ffeb3b", "title": "뉴스", "text": "문장 2", "memo": "메모", "created_at": "2026-12-25 09:00:00"},
+    {"id": 3, "member_id": 1, "article_id": 3, "newsletter_id": 1, "start_offset": 0, "startxpath": "div[0]/p[0]", "end_offset": 10, "endxpath": "div[0]/p[0]", "color": "#ffeb3b", "title": "뉴스", "text": "문장 3", "memo": "메모", "created_at": "2026-12-26 23:59:59"},
+    {"id": 4, "member_id": 1, "article_id": 4, "newsletter_id": 1, "start_offset": 0, "startxpath": "div[0]/p[0]", "end_offset": 10, "endxpath": "div[0]/p[0]", "color": "#ffeb3b", "title": "뉴스", "text": "문장 4", "memo": "메모", "created_at": "2026-12-27 00:00:00"},
+    {"id": 5, "member_id": 2, "article_id": 5, "newsletter_id": 1, "start_offset": 0, "startxpath": "div[0]/p[0]", "end_offset": 10, "endxpath": "div[0]/p[0]", "color": "#ffeb3b", "title": "뉴스", "text": "문장 5", "memo": "메모", "created_at": "2026-12-26 23:59:59"},
+    {"id": 6, "member_id": 1, "article_id": 3, "newsletter_id": 1, "start_offset": 12, "startxpath": "div[0]/p[0]", "end_offset": 22, "endxpath": "div[0]/p[0]", "color": "#ffeb3b", "title": "뉴스", "text": "같은 글의 이전 문장", "memo": "메모", "created_at": "2026-12-26 23:59:58"}
+  ]
+}

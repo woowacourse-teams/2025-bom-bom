@@ -1,0 +1,46 @@
+[
+  {
+    "participatedCount": 0,
+    "completedCount": 0,
+    "attendanceDays": 0,
+    "averageAttendanceRate": 0,
+    "medals": []
+  },
+  {
+    "participatedCount": 2,
+    "completedCount": 0,
+    "attendanceDays": 17,
+    "averageAttendanceRate": 0,
+    "medals": []
+  },
+  {
+    "participatedCount": 1,
+    "completedCount": 1,
+    "attendanceDays": 8,
+    "averageAttendanceRate": 90,
+    "medals": []
+  },
+  {
+    "participatedCount": 5,
+    "completedCount": 3,
+    "attendanceDays": 52,
+    "averageAttendanceRate": 95,
+    "medals": [
+      {
+        "challengeId": 30,
+        "title": "3월 읽기 챌린지",
+        "grade": "SILVER"
+      },
+      {
+        "challengeId": 31,
+        "title": "7월 읽기 챌린지",
+        "grade": "SILVER"
+      },
+      {
+        "challengeId": 32,
+        "title": "11월 읽기 챌린지",
+        "grade": "GOLD"
+      }
+    ]
+  }
+]

@@ -1,0 +1,120 @@
+package me.bombom.api.v1.recap;
+
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
+import me.bombom.api.v1.bookmark.repository.BookmarkRepository;
+import me.bombom.api.v1.common.exception.CIllegalArgumentException;
+import me.bombom.api.v1.common.exception.ErrorDetail;
+import me.bombom.api.v1.highlight.repository.HighlightRepository;
+import me.bombom.api.v1.member.domain.Member;
+import me.bombom.api.v1.member.dto.CategoryReadCount;
+import me.bombom.api.v1.reading.dto.MonthlyReadCount;
+import me.bombom.api.v1.recap.RecapResponse.Article;
+import me.bombom.api.v1.recap.RecapResponse.Bookmarks;
+import me.bombom.api.v1.recap.RecapResponse.Category;
+import me.bombom.api.v1.recap.RecapResponse.Highlight;
+import me.bombom.api.v1.recap.RecapResponse.Monthly;
+import me.bombom.api.v1.recap.RecapResponse.Newsletter;
+import me.bombom.api.v1.recap.RecapResponse.Reading;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+class RecapService {
+
+    private static final int MINIMUM_READS = 10;
+
+    private final ArticleReadHistoryRepository readHistoryRepository;
+    private final BookmarkRepository bookmarkRepository;
+    private final HighlightRepository highlightRepository;
+    private final RecapChallengeService challenges;
+
+    public boolean visible(Member member, RecapPeriod period) {
+        return eligible(member, period) && readHistoryRepository.findReadIdAtOffset(
+                member.getId(), period.start().atStartOfDay(), period.endExclusive(), MINIMUM_READS - 1
+        ).isPresent();
+    }
+
+    private boolean eligible(Member member, RecapPeriod period) {
+        if (member.getCreatedAt() == null) {
+            log.warn("가입일 누락 memberId={}", member.getId());
+        }
+        return period.eligibleSince(member.getCreatedAt());
+    }
+
+    public RecapResponse get(Member member, RecapPeriod period) {
+        if (!eligible(member, period)) {
+            throw new CIllegalArgumentException(ErrorDetail.RECAP_NOT_AVAILABLE);
+        }
+        long id = member.getId();
+        LocalDateTime start = period.start().atStartOfDay();
+        LocalDateTime end = period.endExclusive();
+        var counts = readHistoryRepository.countMonthlyReads(id, start, end);
+        int total = Math.toIntExact(counts.stream().mapToLong(MonthlyReadCount::count).sum());
+        if (total < MINIMUM_READS) {
+            throw new CIllegalArgumentException(ErrorDetail.RECAP_NOT_AVAILABLE);
+        }
+
+        var newsletters = readHistoryRepository.findFrequentReadNewsletters(id, start, end, total, true);
+        var top = newsletters.stream().limit(3)
+                .map(n -> new Newsletter(n.newsletterId(), n.name() == null ? "뉴스레터" : n.name(),
+                        n.imageUrl(), Math.toIntExact(n.readCount())))
+                .toList();
+        var categories = categories(readHistoryRepository.countReadsByCategory(id, start, end), total);
+        var reading = new Reading(total, newsletters.size(), fillMonths(counts, period), top, categories);
+        return new RecapResponse(reading, bookmarks(id, start, end), highlights(id, start, end),
+                challenges.get(id, period));
+    }
+
+    private Bookmarks bookmarks(long id, LocalDateTime start, LocalDateTime end) {
+        var rows = bookmarkRepository.findRecentBookmarksWithCount(id, start, end, 3);
+        int count = rows.isEmpty() ? 0 : Math.toIntExact(rows.getFirst().total());
+        return new Bookmarks(count, rows.stream().map(row -> new Article(row.articleId(), row.title())).toList());
+    }
+
+    private List<Highlight> highlights(long id, LocalDateTime start, LocalDateTime end) {
+        return highlightRepository.findLatestHighlightsPerArticle(id, start, end, 2).reversed().stream()
+                .map(h -> new Highlight(h.getArticleId(), h.getTitle(), h.getText(), h.getHighlightedOn()))
+                .toList();
+    }
+
+    private List<Monthly> fillMonths(List<MonthlyReadCount> rows, RecapPeriod period) {
+        var counts = rows.stream().collect(Collectors.toMap(
+                row -> YearMonth.of(row.year(), row.month()), row -> Math.toIntExact(row.count())));
+        List<Monthly> months = new ArrayList<>();
+        YearMonth end = YearMonth.from(period.end());
+        for (YearMonth month = YearMonth.from(period.start()); !month.isAfter(end); month = month.plusMonths(1)) {
+            months.add(new Monthly(month.toString(), counts.getOrDefault(month, 0)));
+        }
+        return months;
+    }
+
+    private List<Category> categories(List<CategoryReadCount> rows, int total) {
+        List<Category> categories = new ArrayList<>();
+        // 분류가 삭제되어 조회되지 않은 글도 기타에 포함한다.
+        int other = total;
+        for (CategoryReadCount row : rows) {
+            if (categories.size() == 4) {
+                break;
+            }
+            if (!"기타".equals(row.name())) {
+                int count = Math.toIntExact(row.count());
+                categories.add(new Category(row.id(), row.name(), count));
+                other -= count;
+            }
+        }
+        if (other > 0) {
+            categories.add(new Category(null, "기타", other));
+        }
+        return categories;
+    }
+}

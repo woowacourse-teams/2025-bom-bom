@@ -1,0 +1,157 @@
+{
+  "reading": {
+    "articleCount": 327,
+    "newsletterCount": 24,
+    "monthly": [
+      {
+        "yearMonth": "2026-01",
+        "readCount": 19
+      },
+      {
+        "yearMonth": "2026-02",
+        "readCount": 22
+      },
+      {
+        "yearMonth": "2026-03",
+        "readCount": 24
+      },
+      {
+        "yearMonth": "2026-04",
+        "readCount": 28
+      },
+      {
+        "yearMonth": "2026-05",
+        "readCount": 25
+      },
+      {
+        "yearMonth": "2026-06",
+        "readCount": 27
+      },
+      {
+        "yearMonth": "2026-07",
+        "readCount": 31
+      },
+      {
+        "yearMonth": "2026-08",
+        "readCount": 46
+      },
+      {
+        "yearMonth": "2026-09",
+        "readCount": 30
+      },
+      {
+        "yearMonth": "2026-10",
+        "readCount": 25
+      },
+      {
+        "yearMonth": "2026-11",
+        "readCount": 26
+      },
+      {
+        "yearMonth": "2026-12",
+        "readCount": 24
+      }
+    ],
+    "topNewsletters": [
+      {
+        "newsletterId": 10,
+        "name": "어피티",
+        "imageUrl": null,
+        "readCount": 68
+      },
+      {
+        "newsletterId": 11,
+        "name": "긱뉴스",
+        "imageUrl": null,
+        "readCount": 54
+      },
+      {
+        "newsletterId": 12,
+        "name": "데일리바이트",
+        "imageUrl": null,
+        "readCount": 39
+      }
+    ],
+    "categories": [
+      {
+        "categoryId": 1,
+        "name": "IT",
+        "readCount": 104
+      },
+      {
+        "categoryId": 2,
+        "name": "경제",
+        "readCount": 83
+      },
+      {
+        "categoryId": 3,
+        "name": "트렌드",
+        "readCount": 62
+      },
+      {
+        "categoryId": 4,
+        "name": "사회",
+        "readCount": 45
+      },
+      {
+        "categoryId": null,
+        "name": "기타",
+        "readCount": 33
+      }
+    ]
+  },
+  "bookmarks": {
+    "count": 42,
+    "articles": [
+      {
+        "articleId": 801,
+        "title": "금리와 채권 가격은 왜 반대로 움직일까"
+      },
+      {
+        "articleId": 800,
+        "title": "작은 팀에서 코드 리뷰를 이어 가는 법"
+      },
+      {
+        "articleId": 799,
+        "title": "기록을 오래 남기는 사람들의 습관"
+      }
+    ]
+  },
+  "highlights": [
+    {
+      "articleId": 112,
+      "title": "오래 쓰는 사람의 하루",
+      "text": "좋아하는 일을 오래 하려면, 내일도 다시 시작할 수 있을 만큼만 해도 된다.",
+      "highlightedOn": "2026-03-18"
+    },
+    {
+      "articleId": 620,
+      "title": "질문을 모으는 팀",
+      "text": "좋은 질문은 회의가 끝난 뒤에도 남는다.",
+      "highlightedOn": "2026-09-07"
+    }
+  ],
+  "challenge": {
+    "participatedCount": 5,
+    "completedCount": 3,
+    "attendanceDays": 52,
+    "averageAttendanceRate": 95,
+    "medals": [
+      {
+        "challengeId": 30,
+        "title": "3월 읽기 챌린지",
+        "grade": "SILVER"
+      },
+      {
+        "challengeId": 31,
+        "title": "7월 읽기 챌린지",
+        "grade": "SILVER"
+      },
+      {
+        "challengeId": 32,
+        "title": "11월 읽기 챌린지",
+        "grade": "GOLD"
+      }
+    ]
+  }
+}

@@ -1,16 +1,18 @@
 package me.bombom.api.v1.challenge.repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.challenge.domain.ChallengeDailyStatus;
 import me.bombom.api.v1.challenge.domain.ChallengeParticipant;
 import me.bombom.api.v1.challenge.dto.ChallengeParticipantCount;
-import me.bombom.api.v1.challenge.dto.CompletedChallengeFlat;
-import me.bombom.api.v1.challenge.dto.MemberMedalParticipationFlat;
-import me.bombom.api.v1.challenge.dto.MemberChallengeRankingStatsFlat;
-import me.bombom.api.v1.challenge.dto.OngoingChallengeParticipantFlat;
+import me.bombom.api.v1.challenge.dto.ChallengeParticipationFlat;
 import me.bombom.api.v1.challenge.dto.ChallengeProgressFlat;
+import me.bombom.api.v1.challenge.dto.CompletedChallengeFlat;
+import me.bombom.api.v1.challenge.dto.MemberChallengeRankingStatsFlat;
+import me.bombom.api.v1.challenge.dto.MemberMedalParticipationFlat;
+import me.bombom.api.v1.challenge.dto.OngoingChallengeParticipantFlat;
 import me.bombom.api.v1.challenge.dto.TeamChallengeProgressFlat;
 import me.bombom.api.v1.challenge.dto.TeamTodayProgressCount;
 import org.springframework.data.domain.Page;
@@ -21,6 +23,26 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ChallengeParticipantRepository extends JpaRepository<ChallengeParticipant, Long> {
+
+    @Query("""
+            SELECT new me.bombom.api.v1.challenge.dto.ChallengeParticipationFlat(
+                p.id, c.id, c.name, c.startDate, c.endDate, p.completedDays, c.totalDays,
+                p.isSurvived,
+                (SELECT b.grade FROM ChallengeBadge b
+                 WHERE b.memberId = p.memberId AND b.challengeId = c.id
+                 ORDER BY b.createdAt DESC, b.id DESC LIMIT 1)
+            )
+            FROM ChallengeParticipant p JOIN Challenge c ON p.challengeId = c.id
+            WHERE p.memberId = :memberId AND p.createdAt < :until
+              AND c.startDate <= :end AND c.endDate >= :start
+            ORDER BY c.endDate, c.id
+            """)
+    List<ChallengeParticipationFlat> findParticipationsInPeriod(
+            @Param("memberId") Long memberId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end,
+            @Param("until") LocalDateTime until
+    );
 
     boolean existsByChallengeIdAndMemberId(Long challengeId, Long memberId);
     

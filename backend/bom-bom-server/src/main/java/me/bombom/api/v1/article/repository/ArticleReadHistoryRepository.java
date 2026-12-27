@@ -63,18 +63,21 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
     @Query("""
             SELECT new me.bombom.api.v1.member.dto.CategoryReadCount(
                 c.id,
-                c.name,
+                coalesce(nullif(trim(ct.name), ''), c.name),
                 COUNT(h.id)
             )
             FROM ArticleReadHistory h
             JOIN Category c ON c.id = h.categoryId
+            LEFT JOIN CategoryTranslation ct ON ct.categoryId = c.id
+                AND ct.language = :language AND :language <> 'ko'
             WHERE h.memberId = :memberId
               AND h.readAt >= :start
               AND h.readAt < :end
-            GROUP BY c.id, c.name
+            GROUP BY c.id, c.name, ct.name
             ORDER BY COUNT(h.id) DESC, c.id ASC
             """)
     List<CategoryReadCount> countReadsByCategory(
+            @Param("language") String language,
             @Param("memberId") Long memberId,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end

@@ -75,7 +75,9 @@ public class RecapService {
                 .map(n -> new Newsletter(n.newsletterId(), n.name() == null ? missingName : n.name(),
                         n.imageUrl(), Math.toIntExact(n.readCount())))
                 .toList();
-        var categories = categories(readHistoryRepository.countReadsByCategory(id, start, end), total);
+        var categories = categories(
+                readHistoryRepository.countReadsByCategory(language.code(), id, start, end), total, language
+        );
         var reading = new Reading(total, newsletters.size(), fillMonths(counts, period), top, categories);
         return new RecapResponse(reading, bookmarks(id, start, end), highlights(id, start, end),
                 challenges.summarizeChallenges(id, period));
@@ -104,7 +106,7 @@ public class RecapService {
         return months;
     }
 
-    private List<Category> categories(List<CategoryReadCount> rows, int total) {
+    private List<Category> categories(List<CategoryReadCount> rows, int total, Language language) {
         List<Category> categories = new ArrayList<>();
         // 분류가 삭제되어 조회되지 않은 글도 기타에 포함한다.
         int other = total;
@@ -119,7 +121,7 @@ public class RecapService {
             }
         }
         if (other > 0) {
-            categories.add(new Category(null, "기타", other));
+            categories.add(new Category(null, language == Language.EN ? "Other" : "기타", other));
         }
         return categories;
     }

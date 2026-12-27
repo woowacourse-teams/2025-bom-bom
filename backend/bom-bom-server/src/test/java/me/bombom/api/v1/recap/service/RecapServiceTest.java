@@ -68,7 +68,7 @@ class RecapServiceTest {
     @Test
     void 상위_네_분야를_제외한_글과_미분류_글을_기타로_한번만_합산한다() {
         givenReadCount(25);
-        given(reads.countReadsByCategory(1L, PERIOD.start().atStartOfDay(), PERIOD.endExclusive()))
+        given(reads.countReadsByCategory("ko", 1L, PERIOD.start().atStartOfDay(), PERIOD.endExclusive()))
                 .willReturn(List.of(
                         new CategoryReadCount(1L, "경제", 6),
                         new CategoryReadCount(2L, "기타", 5),

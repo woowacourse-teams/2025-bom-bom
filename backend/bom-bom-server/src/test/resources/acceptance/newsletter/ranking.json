@@ -110,6 +110,9 @@
       "source": "EXTERNAL"
     }
   ],
+  "category_translation": [
+    {"category_id": 1, "language": "en", "name": "Trends"}
+  ],
   "newsletter_translation": [
     {
       "newsletter_id": 1,

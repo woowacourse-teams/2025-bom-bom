@@ -2,11 +2,13 @@ package me.bombom.api.v1.newsletter.controller;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.resolver.LoginMember;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingAgeGroup;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingSort;
+import me.bombom.api.v1.newsletter.dto.CategoryNameResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterRankingResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
 import me.bombom.api.v1.newsletter.dto.NewslettersResponse;
@@ -27,6 +29,12 @@ public class NewsletterController implements NewsletterControllerApi {
 
     private final NewsletterService newsletterService;
     private final NewsletterRankingService newsletterRankingService;
+
+    @Override
+    @GetMapping("/categories")
+    public List<CategoryNameResponse> getCategoryNames(@RequestParam(defaultValue = "ko") String language) {
+        return newsletterService.getCategoryNames(Language.fromQuery(language));
+    }
 
     @Override
     @GetMapping

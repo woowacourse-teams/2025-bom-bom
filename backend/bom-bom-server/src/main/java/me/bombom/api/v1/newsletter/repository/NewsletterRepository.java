@@ -17,7 +17,8 @@ public interface NewsletterRepository extends JpaRepository<Newsletter, Long>, C
             coalesce(t.name, n.name),
             coalesce(t.description, n.description),
             n.imageUrl,
-            c.name,
+            c.id,
+            coalesce(nullif(trim(ct.name), ''), c.name),
             n.status,
             n.source,
             d.mainPageUrl,
@@ -34,6 +35,8 @@ public interface NewsletterRepository extends JpaRepository<Newsletter, Long>, C
         FROM Newsletter n
         JOIN NewsletterDetail d ON d.id = n.detailId
         JOIN Category c ON c.id = n.categoryId
+        LEFT JOIN CategoryTranslation ct ON ct.categoryId = c.id
+            AND ct.language = :language AND :language <> 'ko'
         LEFT JOIN NewsletterTranslation t ON t.newsletterId = n.id
             AND t.language = :language AND :language <> 'ko'
         LEFT JOIN Subscribe s ON s.newsletterId = n.id AND s.memberId = :memberId

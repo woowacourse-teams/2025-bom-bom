@@ -13,6 +13,7 @@ import java.util.stream.LongStream;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.article.domain.ArticleReadHistory;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.member.domain.Member;
@@ -192,7 +193,7 @@ class MyPageServiceTest {
                 .build());
 
         // when
-        CategoryStatsResponse response = myPageService.getCategoryStats(member, new MonthlyReportRequest(2026, 5));
+        CategoryStatsResponse response = myPageService.getCategoryStats(member, new MonthlyReportRequest(2026, 5), Language.KO);
 
         // then
         assertSoftly(softly -> {

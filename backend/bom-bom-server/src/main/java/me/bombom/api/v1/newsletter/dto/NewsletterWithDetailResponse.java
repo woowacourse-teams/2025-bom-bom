@@ -19,6 +19,9 @@ public record NewsletterWithDetailResponse(
         String imageUrl,
 
         @NotNull
+        Long categoryId,
+
+        @NotNull
         String category,
 
         @NotNull
@@ -53,6 +56,7 @@ public record NewsletterWithDetailResponse(
                 newsletter.getName(),
                 newsletter.getDescription(),
                 newsletter.getImageUrl(),
+                category.getId(),
                 category.getName(),
                 newsletter.getStatus(),
                 newsletter.getSource(),

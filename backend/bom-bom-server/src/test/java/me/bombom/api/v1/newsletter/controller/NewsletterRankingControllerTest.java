@@ -88,7 +88,10 @@ class NewsletterRankingControllerTest {
     void 영어로_조회하면_번역된_이름을_준다() {
         JsonPath response = extract(request(null, Map.of("sort", "SUBSCRIBER_COUNT", "language", "en", "limit", 1)));
 
-        assertSoftly(softly -> softly.assertThat(response.getList("data.name")).containsExactly("Careet"));
+        assertSoftly(softly -> {
+            softly.assertThat(response.getList("data.name")).containsExactly("Careet");
+            softly.assertThat(response.getList("data.category")).containsExactly("Trends");
+        });
     }
 
     @Test

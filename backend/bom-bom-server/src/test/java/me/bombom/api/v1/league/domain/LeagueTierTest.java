@@ -24,8 +24,8 @@ class LeagueTierTest {
     }
 
     @Test
-    void 오로라는_옛_서버도_읽을_수_있는_이름으로_저장한다() {
-        assertThat(converter.convertToDatabaseColumn(LeagueTier.AURORA)).isEqualTo("VIBRANIUM");
+    void 오로라는_새_이름으로_저장한다() {
+        assertThat(converter.convertToDatabaseColumn(LeagueTier.AURORA)).isEqualTo("AURORA");
     }
 
     @ParameterizedTest

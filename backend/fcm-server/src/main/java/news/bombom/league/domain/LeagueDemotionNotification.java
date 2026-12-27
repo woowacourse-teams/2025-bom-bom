@@ -1,9 +1,8 @@
 package news.bombom.league.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -27,7 +26,7 @@ public class LeagueDemotionNotification extends Notification {
     private Long weekId;
 
     @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = LeagueTierAttributeConverter.class)
     private LeagueTier tier;
 
     @Builder

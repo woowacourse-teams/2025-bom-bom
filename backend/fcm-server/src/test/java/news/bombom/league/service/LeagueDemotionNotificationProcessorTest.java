@@ -15,9 +15,13 @@ import news.bombom.notification.domain.NotificationStatus;
 import news.bombom.notification.dto.response.NotificationResultResponse;
 import news.bombom.notification.service.NotificationProcessingService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -34,6 +38,12 @@ class LeagueDemotionNotificationProcessorTest {
 
     @Autowired
     private LeagueDemotionNotificationRepository notificationRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TestEntityManager entityManager;
 
     @MockitoBean
     private NotificationProcessingService notificationProcessingService;
@@ -78,6 +88,17 @@ class LeagueDemotionNotificationProcessorTest {
 
         assertThat(notificationRepository.findById(notification.getId()).orElseThrow().getStatus())
                 .isEqualTo(NotificationStatus.SENT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"VIBRANIUM", "AURORA"})
+    void API_서버가_오로라를_어느_이름으로_저장해도_읽는다(String storedTier) {
+        LeagueDemotionNotification notification = saveNotification();
+        jdbcTemplate.update("UPDATE league_demotion_notification SET tier = ?", storedTier);
+        entityManager.clear();
+
+        assertThat(notificationRepository.findById(notification.getId()).orElseThrow().getTier())
+                .isEqualTo(LeagueTier.AURORA);
     }
 
     private LeagueDemotionNotification saveNotification() {

@@ -1,4 +1,4 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -11,7 +11,9 @@ import me.bombom.api.v1.challenge.dto.ChallengeParticipationFlat;
 import me.bombom.api.v1.challenge.dto.CompletedChallengeFlat;
 import me.bombom.api.v1.challenge.repository.ChallengeDailyResultRepository;
 import me.bombom.api.v1.challenge.repository.ChallengeParticipantRepository;
-import me.bombom.api.v1.recap.RecapChallenge.Medal;
+import me.bombom.api.v1.recap.domain.RecapPeriod;
+import me.bombom.api.v1.recap.dto.response.RecapChallenge;
+import me.bombom.api.v1.recap.dto.response.RecapChallenge.Medal;
 import org.springframework.stereotype.Service;
 
 @Service

@@ -1,4 +1,4 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
@@ -10,6 +10,8 @@ import java.util.List;
 import me.bombom.api.v1.challenge.dto.ChallengeParticipationFlat;
 import me.bombom.api.v1.challenge.repository.ChallengeDailyResultRepository;
 import me.bombom.api.v1.challenge.repository.ChallengeParticipantRepository;
+import me.bombom.api.v1.recap.domain.RecapPeriod;
+import me.bombom.api.v1.recap.dto.response.RecapChallenge;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

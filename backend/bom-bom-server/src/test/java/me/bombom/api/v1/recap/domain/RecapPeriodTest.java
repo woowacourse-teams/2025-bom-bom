@@ -1,4 +1,4 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

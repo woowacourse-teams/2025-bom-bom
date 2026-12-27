@@ -1,4 +1,4 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.service;
 
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -15,13 +15,15 @@ import me.bombom.api.v1.highlight.repository.HighlightRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.dto.CategoryReadCount;
 import me.bombom.api.v1.reading.dto.MonthlyReadCount;
-import me.bombom.api.v1.recap.RecapResponse.Article;
-import me.bombom.api.v1.recap.RecapResponse.Bookmarks;
-import me.bombom.api.v1.recap.RecapResponse.Category;
-import me.bombom.api.v1.recap.RecapResponse.Highlight;
-import me.bombom.api.v1.recap.RecapResponse.Monthly;
-import me.bombom.api.v1.recap.RecapResponse.Newsletter;
-import me.bombom.api.v1.recap.RecapResponse.Reading;
+import me.bombom.api.v1.recap.domain.RecapPeriod;
+import me.bombom.api.v1.recap.dto.response.RecapResponse;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Article;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Bookmarks;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Category;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Highlight;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Monthly;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Newsletter;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Reading;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-class RecapService {
+public class RecapService {
 
     private static final int MINIMUM_READS = 10;
 
@@ -83,7 +85,7 @@ class RecapService {
 
     private List<Highlight> highlights(long id, LocalDateTime start, LocalDateTime end) {
         return highlightRepository.findLatestHighlightsPerArticle(id, start, end, 2).reversed().stream()
-                .map(h -> new Highlight(h.getArticleId(), h.getTitle(), h.getText(), h.getHighlightedOn()))
+                .map(Highlight::from)
                 .toList();
     }
 

@@ -1,4 +1,4 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -15,7 +15,8 @@ import me.bombom.api.v1.highlight.repository.HighlightRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.dto.CategoryReadCount;
 import me.bombom.api.v1.reading.dto.MonthlyReadCount;
-import me.bombom.api.v1.recap.RecapResponse.Category;
+import me.bombom.api.v1.recap.domain.RecapPeriod;
+import me.bombom.api.v1.recap.dto.response.RecapResponse.Category;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

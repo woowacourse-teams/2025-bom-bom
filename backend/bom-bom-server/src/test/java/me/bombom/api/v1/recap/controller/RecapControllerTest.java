@@ -1,4 +1,4 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.controller;
 
 import static me.bombom.support.acceptance.AcceptanceTestHeaders.MEMBER_ID;
 import static org.hamcrest.Matchers.contains;
@@ -37,6 +37,8 @@ class RecapControllerTest {
                 .body("reading.monthly[11].readCount", equalTo(2))
                 .body("bookmarks.count", equalTo(3))
                 .body("bookmarks.articles.articleId", contains(3, 2, 1))
+                .body("highlights.title", contains("글 2", "글 3"))
+                .body("highlights.highlightedOn", contains("2026-12-25", "2026-12-26"))
                 .body("highlights.text", contains("문장 2", "문장 3"));
 
         get("", "2026-01-01", "2026-12-27").statusCode(200)

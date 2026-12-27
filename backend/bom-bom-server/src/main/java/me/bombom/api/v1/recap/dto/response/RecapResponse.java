@@ -1,7 +1,8 @@
-package me.bombom.api.v1.recap;
+package me.bombom.api.v1.recap.dto.response;
 
 import java.time.LocalDate;
 import java.util.List;
+import me.bombom.api.v1.highlight.dto.HighlightPreview;
 
 public record RecapResponse(Reading reading, Bookmarks bookmarks, List<Highlight> highlights, RecapChallenge challenge) {
 
@@ -18,5 +19,10 @@ public record RecapResponse(Reading reading, Bookmarks bookmarks, List<Highlight
 
     public record Article(long articleId, String title) {}
 
-    public record Highlight(long articleId, String title, String text, LocalDate highlightedOn) {}
+    public record Highlight(long articleId, String title, String text, LocalDate highlightedOn) {
+
+        public static Highlight from(HighlightPreview preview) {
+            return new Highlight(preview.articleId(), preview.title(), preview.text(), preview.highlightedOn().toLocalDate());
+        }
+    }
 }

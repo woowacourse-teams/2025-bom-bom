@@ -32,7 +32,7 @@ public interface NewsletterRankingRepository extends JpaRepository<NewsletterRan
                 n.id,
                 COALESCE(t.name, n.name),
                 n.imageUrl,
-                coalesce(nullif(trim(ct.name), ''), c.name),
+                c.name, ct.name,
                 d.subscribeUrl,
                 n.source,
                 r.rankOrder,

@@ -64,7 +64,7 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
             SELECT new me.bombom.api.v1.member.dto.CategoryReadCount(
                 c.id,
                 c.name,
-                coalesce(nullif(trim(ct.name), ''), c.name),
+                ct.name,
                 COUNT(h.id)
             )
             FROM ArticleReadHistory h

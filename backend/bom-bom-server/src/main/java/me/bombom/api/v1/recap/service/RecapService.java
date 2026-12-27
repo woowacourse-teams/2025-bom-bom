@@ -35,6 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecapService {
 
     private static final int MINIMUM_READS = 10;
+    private static final int TOP_CATEGORY_LIMIT = 4;
+    private static final String OTHER_CATEGORY = "기타";
 
     private final ArticleReadHistoryRepository readHistoryRepository;
     private final BookmarkRepository bookmarkRepository;
@@ -108,20 +110,20 @@ public class RecapService {
 
     private List<Category> categories(List<CategoryReadCount> rows, int total, Language language) {
         List<Category> categories = new ArrayList<>();
-        // 분류가 삭제되어 조회되지 않은 글도 기타에 포함한다.
+        // 원래 기타로 분류된 글과 분류가 삭제된 글, 상위 네 분야 밖의 글을 합산한다.
         int other = total;
         for (CategoryReadCount row : rows) {
-            if (categories.size() == 4) {
+            if (categories.size() == TOP_CATEGORY_LIMIT) {
                 break;
             }
-            if (!"기타".equals(row.originalName())) {
+            if (!OTHER_CATEGORY.equals(row.originalName())) {
                 int count = Math.toIntExact(row.count());
                 categories.add(new Category(row.id(), row.name(), count));
                 other -= count;
             }
         }
         if (other > 0) {
-            categories.add(new Category(null, language == Language.EN ? "Other" : "기타", other));
+            categories.add(new Category(null, language == Language.EN ? "Other" : OTHER_CATEGORY, other));
         }
         return categories;
     }

@@ -18,7 +18,7 @@ public interface NewsletterRepository extends JpaRepository<Newsletter, Long>, C
             coalesce(t.description, n.description),
             n.imageUrl,
             c.id,
-            coalesce(nullif(trim(ct.name), ''), c.name),
+            c.name, ct.name,
             n.status,
             n.source,
             d.mainPageUrl,

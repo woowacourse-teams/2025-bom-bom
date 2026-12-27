@@ -43,7 +43,8 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         newsletterTranslation.description.coalesce(newsletter.description),
                         newsletterDetail.subscribeUrl,
                         category.id,
-                        categoryTranslation.name.trim().nullif("").coalesce(category.name),
+                        category.name,
+                        categoryTranslation.name,
                         newsletter.status,
                         newsletter.source,
                         isSubscribedCondition

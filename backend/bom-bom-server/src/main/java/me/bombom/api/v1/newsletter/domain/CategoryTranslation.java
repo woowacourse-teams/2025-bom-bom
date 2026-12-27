@@ -35,6 +35,13 @@ public class CategoryTranslation {
     @Column(nullable = false)
     private String name;
 
+    public static String displayName(String originalName, String translatedName) {
+        if (translatedName == null || translatedName.isBlank()) {
+            return originalName;
+        }
+        return translatedName.strip();
+    }
+
     @Builder
     public CategoryTranslation(
             @NonNull Long categoryId,

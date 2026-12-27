@@ -11,7 +11,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     @Query("""
             SELECT new me.bombom.api.v1.newsletter.dto.CategoryNameResponse(
-                c.id, c.name, coalesce(nullif(trim(ct.name), ''), c.name)
+                c.id, c.name, ct.name
             )
             FROM Category c
             LEFT JOIN CategoryTranslation ct ON ct.categoryId = c.id

@@ -2,6 +2,7 @@ package me.bombom.api.v1.newsletter.dto;
 
 import jakarta.validation.constraints.NotNull;
 import me.bombom.api.v1.newsletter.domain.Category;
+import me.bombom.api.v1.newsletter.domain.CategoryTranslation;
 import me.bombom.api.v1.newsletter.domain.Newsletter;
 import me.bombom.api.v1.newsletter.domain.NewsletterDetail;
 import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
@@ -45,6 +46,30 @@ public record NewsletterWithDetailResponse(
 
         boolean isSubscribed
 ) {
+
+    public NewsletterWithDetailResponse(
+            String name,
+            String description,
+            String imageUrl,
+            Long categoryId,
+            String originalCategory,
+            String translatedCategory,
+            NewsletterPublicationStatus status,
+            NewsletterSource source,
+            String mainPageUrl,
+            String subscribeUrl,
+            String issueCycle,
+            String previousNewsletterUrl,
+            String subscribeMethod,
+            boolean isSubscribed
+    ) {
+        this(
+                name, description, imageUrl, categoryId,
+                CategoryTranslation.displayName(originalCategory, translatedCategory),
+                status, source, mainPageUrl, subscribeUrl,
+                issueCycle, previousNewsletterUrl, subscribeMethod, isSubscribed
+        );
+    }
 
     public static NewsletterWithDetailResponse of(
             Newsletter newsletter,

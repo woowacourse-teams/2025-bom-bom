@@ -1,9 +1,8 @@
 package me.bombom.api.v1.league.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -37,7 +36,7 @@ public class LeagueGroup extends BaseEntity {
     @Column(nullable = false)
     private Long weekId;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = LeagueTierAttributeConverter.class)
     @Column(nullable = false, length = 20)
     private LeagueTier tier;
 

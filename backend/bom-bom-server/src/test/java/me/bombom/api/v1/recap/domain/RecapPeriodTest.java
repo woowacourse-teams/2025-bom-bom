@@ -3,12 +3,12 @@ package me.bombom.api.v1.recap.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.util.LinkedMultiValueMap;
 
 class RecapPeriodTest {
 
@@ -17,10 +17,8 @@ class RecapPeriodTest {
     @ParameterizedTest
     @CsvSource({
             "2024-01-01,2025-01-01",
-            "2026-02-29,2026-03-01",
             "2026-12-25,2026-12-27",
-            "2026-12-24,2026-12-23",
-            "2026-1-01,2026-01-02"
+            "2026-12-24,2026-12-23"
     })
     void 잘못된_범위를_거절한다(String start, String end) {
         assertThatThrownBy(() -> period(start, end)).isInstanceOf(CIllegalArgumentException.class);
@@ -43,9 +41,6 @@ class RecapPeriodTest {
     }
 
     private RecapPeriod period(String start, String end) {
-        var params = new LinkedMultiValueMap<String, String>();
-        params.add("startDate", start);
-        params.add("endDate", end);
-        return RecapPeriod.from(params, NOW);
+        return new RecapPeriod(LocalDate.parse(start), LocalDate.parse(end), NOW);
     }
 }

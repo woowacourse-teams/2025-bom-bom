@@ -8,15 +8,14 @@ import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import me.bombom.api.v1.common.resolver.LoginMember;
 import me.bombom.api.v1.member.domain.Member;
-import me.bombom.api.v1.recap.domain.RecapPeriod;
+import me.bombom.api.v1.recap.dto.request.RecapRequest;
 import me.bombom.api.v1.recap.dto.response.RecapResponse;
 import me.bombom.api.v1.recap.service.RecapService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Recap")
@@ -35,9 +34,9 @@ public class RecapController {
     @GetMapping("/visibility")
     public ResponseEntity<Boolean> checkVisibility(
             @LoginMember Member member,
-            @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params
+            @Parameter(hidden = true) @ModelAttribute RecapRequest request
     ) {
-        return privateResponse(service.checkVisibility(member, RecapPeriod.from(params, LocalDateTime.now(clock))));
+        return privateResponse(service.checkVisibility(member, request.toPeriod(LocalDateTime.now(clock))));
     }
 
     @Operation(summary = "기간별 리캡 조회", parameters = {
@@ -47,9 +46,9 @@ public class RecapController {
     @GetMapping
     public ResponseEntity<RecapResponse> summarizeRecap(
             @LoginMember Member member,
-            @Parameter(hidden = true) @RequestParam MultiValueMap<String, String> params
+            @Parameter(hidden = true) @ModelAttribute RecapRequest request
     ) {
-        return privateResponse(service.summarizeRecap(member, RecapPeriod.from(params, LocalDateTime.now(clock))));
+        return privateResponse(service.summarizeRecap(member, request.toPeriod(LocalDateTime.now(clock))));
     }
 
     private <T> ResponseEntity<T> privateResponse(T body) {

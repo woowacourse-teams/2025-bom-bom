@@ -16,6 +16,8 @@ import me.bombom.support.acceptance.ResetsAcceptanceData;
 import me.bombom.support.time.MutableClock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -133,11 +135,21 @@ class RecapControllerTest {
                 .body("challenge.medals", empty());
     }
 
-    @Test
-    void 중복_날짜를_거절한다() {
-        RestAssured.given().header(MEMBER_ID, 1L)
-                .get(PATH + "?startDate=2026-01-01&startDate=2026-01-02&endDate=2026-01-03")
-                .then().statusCode(400).body("code", equalTo("M001"));
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "startDate=2026-01-01&startDate=2026-01-02&endDate=2026-01-03",
+            "startDate=2026-01-01&endDate=2026-01-03&endDate=2026-01-03",
+            "startDate=2026-01-01",
+            "endDate=2026-01-03",
+            "startDate=2026-1-01&endDate=2026-01-03",
+            "startDate=2026-02-29&endDate=2026-03-01"
+    })
+    void 노출_여부와_상세_조회에서_잘못된_날짜를_거절한다(String query) {
+        for (String path : new String[]{PATH, PATH + "/visibility"}) {
+            RestAssured.given().header(MEMBER_ID, 1L)
+                    .get(path + "?" + query)
+                    .then().statusCode(400).body("code", equalTo("M001"));
+        }
     }
 
     @Test

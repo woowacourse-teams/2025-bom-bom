@@ -14,7 +14,7 @@ public final class LeaguePlacement {
 
     private static final List<Seat> SEATS = List.of(
             new Seat(LeagueTier.DIAMOND, 20),
-            new Seat(LeagueTier.VIBRANIUM, 20),
+            new Seat(LeagueTier.AURORA, 20),
             new Seat(LeagueTier.RUBY, 20),
             new Seat(LeagueTier.EMERALD, 40),
             new Seat(LeagueTier.PLATINUM, 60),

@@ -113,7 +113,7 @@ class ContinueReadingRankingControllerTest {
                 .jsonPath();
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getString("data.find { it.nickname == 'Alpha' }.bomi.pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getString("data.find { it.nickname == 'Alpha' }.bomi.pose")).isEqualTo("STANDING");
             softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.hair")).isEqualTo(2);
             softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.face")).isEqualTo(4);
             softly.assertThat(response.getInt("data.find { it.nickname == 'Alpha' }.bomi.items.neck")).isEqualTo(9);

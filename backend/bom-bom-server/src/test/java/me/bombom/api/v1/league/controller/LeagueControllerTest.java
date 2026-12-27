@@ -104,7 +104,7 @@ class LeagueControllerTest {
         JsonPath response = get("/api/v1/leagues/GOLD/groups/2");
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getString("members.find { it.nickname == '활자중독' }.bomi.pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getString("members.find { it.nickname == '활자중독' }.bomi.pose")).isEqualTo("STANDING");
             softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.hair")).isEqualTo(2);
             softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.face")).isEqualTo(4);
             softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.neck")).isEqualTo(9);

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * 봄이 아이템 seed(V39.10.1)가 서비스가 기대하는 규칙을 지키는지 확인한다.
+ * 봄이 아이템 seed(V39.10.1, V39.10.2)가 서비스가 기대하는 규칙을 지키는지 확인한다.
  * 어드민에서 아이템을 추가할 때도 같은 규칙을 지켜야 한다.
  */
 @IntegrationTest
@@ -37,7 +37,7 @@ class BomiSeedTest {
     }
 
     @Test
-    void 모든_아이템이_두_포즈의_기본_이미지를_가진다() {
+    void 모든_아이템이_모든_포즈의_기본_이미지를_가진다() {
         List<BomiItem> items = bomiItemRepository.findAll();
         Map<Long, Set<BomiPose>> basePosesByItemId = bomiItemImageRepository.findAll().stream()
                 .filter(image -> image.getRole() == BomiImageRole.BASE)

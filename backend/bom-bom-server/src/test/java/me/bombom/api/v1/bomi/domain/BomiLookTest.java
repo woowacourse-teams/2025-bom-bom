@@ -14,7 +14,7 @@ class BomiLookTest {
     @Test
     void 필수_슬롯이_모두_있으면_생성되고_착용한_아이템만_슬롯_순서대로_돌려준다() {
         BomiLook look = BomiLook.builder()
-                .pose(BomiPose.BOMBOM)
+                .pose(BomiPose.STANDING)
                 .hairItemId(2L)
                 .faceItemId(4L)
                 .topItemId(5L)
@@ -24,7 +24,7 @@ class BomiLookTest {
                 .build();
 
         assertSoftly(softly -> {
-            softly.assertThat(look.getPose()).isEqualTo(BomiPose.BOMBOM);
+            softly.assertThat(look.getPose()).isEqualTo(BomiPose.STANDING);
             softly.assertThat(look.itemIdOf(BomiSlot.HAIR)).isEqualTo(2L);
             softly.assertThat(look.itemIdOf(BomiSlot.HEAD)).isNull();
             softly.assertThat(look.equippedItemIds()).containsExactly(

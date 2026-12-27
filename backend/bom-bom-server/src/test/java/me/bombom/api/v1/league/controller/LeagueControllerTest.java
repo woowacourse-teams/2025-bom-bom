@@ -94,6 +94,23 @@ class LeagueControllerTest {
         });
     }
 
+    @ParameterizedTest
+    @ResetsAcceptanceData
+    @ValueSource(strings = {"VIBRANIUM", "AURORA"})
+    void 오로라는_DB에_어느_이름으로_있어도_웹이_쓰는_이름으로_답한다(String storedTier) {
+        jdbcTemplate.update("UPDATE league_group SET tier = ? WHERE tier = 'DIAMOND'", storedTier);
+        jdbcTemplate.update("UPDATE member_league SET tier = ? WHERE tier = 'DIAMOND'", storedTier);
+
+        assertSoftly(softly -> {
+            softly.assertThat(get("/api/v1/leagues").getList("tiers.groupCount"))
+                    .containsExactly(0, 0, 2, 0, 0, 0, 1, 0);
+            softly.assertThat(get("/api/v1/leagues/VIBRANIUM/groups/1").getString("tier")).isEqualTo("VIBRANIUM");
+            softly.assertThat(get("/api/v1/leagues/AURORA/groups/1").getString("tier")).isEqualTo("VIBRANIUM");
+            softly.assertThat(getAs(DIAMOND_MEMBER_ID, "/api/v1/leagues/me").getString("record.tier"))
+                    .isEqualTo("VIBRANIUM");
+        });
+    }
+
     @Test
     void 이번_주에_없는_조는_404다() {
         requestTo("/api/v1/leagues/GOLD/groups/3").statusCode(404);

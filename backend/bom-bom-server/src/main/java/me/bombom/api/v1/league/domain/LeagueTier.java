@@ -1,6 +1,8 @@
 package me.bombom.api.v1.league.domain;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -16,9 +18,16 @@ public enum LeagueTier {
     PLATINUM("플래티넘"),
     EMERALD("에메랄드"),
     RUBY("루비"),
-    VIBRANIUM("비브라늄"),
+    // 웹이 아직 옛 이름으로 주고받아 응답에는 옛 이름을 쓴다.
+    @JsonProperty(LeagueTier.LEGACY_AURORA_NAME)
+    AURORA("오로라"),
     DIAMOND("다이아몬드"),
     ;
+
+    /**
+     * 오로라의 옛 이름. 이름을 바꾸는 동안 DB와 요청에 두 이름이 섞여 있어 모두 오로라로 읽는다.
+     */
+    static final String LEGACY_AURORA_NAME = "VIBRANIUM";
 
     private final String displayName;
 
@@ -26,7 +35,11 @@ public enum LeagueTier {
      * 리그에 참여하지 않은 회원은 단계가 없다.
      */
     public static LeagueTier ofNullable(String name) {
-        return name == null ? null : valueOf(name);
+        return name == null ? null : from(name);
+    }
+
+    public static LeagueTier from(@NonNull String name) {
+        return LEGACY_AURORA_NAME.equals(name) ? AURORA : valueOf(name);
     }
 
     public boolean isLowest() {

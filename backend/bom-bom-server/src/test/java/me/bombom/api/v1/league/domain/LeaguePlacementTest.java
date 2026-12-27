@@ -19,7 +19,7 @@ class LeaguePlacementTest {
 
         assertThat(countsByTier).containsExactlyInAnyOrderEntriesOf(Map.of(
                 LeagueTier.DIAMOND, 20L,
-                LeagueTier.VIBRANIUM, 20L,
+                LeagueTier.AURORA, 20L,
                 LeagueTier.RUBY, 20L,
                 LeagueTier.EMERALD, 40L,
                 LeagueTier.PLATINUM, 60L,
@@ -36,8 +36,8 @@ class LeaguePlacementTest {
         assertThat(List.of(tiers.get(0), tiers.get(19), tiers.get(20), tiers.get(39), tiers.get(40))).containsExactly(
                 LeagueTier.DIAMOND,
                 LeagueTier.DIAMOND,
-                LeagueTier.VIBRANIUM,
-                LeagueTier.VIBRANIUM,
+                LeagueTier.AURORA,
+                LeagueTier.AURORA,
                 LeagueTier.RUBY
         );
     }

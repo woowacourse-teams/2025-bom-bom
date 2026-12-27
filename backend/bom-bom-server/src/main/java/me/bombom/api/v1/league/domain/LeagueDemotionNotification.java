@@ -1,6 +1,7 @@
 package me.bombom.api.v1.league.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -44,7 +45,7 @@ public class LeagueDemotionNotification extends BaseEntity {
 
     // 지키려는 단계
     @Column(nullable = false, length = 20)
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = LeagueTierAttributeConverter.class)
     private LeagueTier tier;
 
     @Column(nullable = false, length = 20)

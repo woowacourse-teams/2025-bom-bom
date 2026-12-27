@@ -130,17 +130,19 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
     @Query("""
             SELECT new me.bombom.api.v1.reading.dto.FrequentReadNewsletter(
                 h.newsletterId,
-                n.name,
+                COALESCE(NULLIF(t.name, ''), n.name),
                 n.imageUrl,
                 COUNT(h.id)
             )
             FROM ArticleReadHistory h
             LEFT JOIN Newsletter n ON n.id = h.newsletterId
+            LEFT JOIN NewsletterTranslation t ON t.newsletterId = n.id
+                AND t.language = :language AND :language <> 'ko'
             WHERE h.memberId = :memberId
               AND h.readAt >= :start
               AND h.readAt < :end
               AND (:includeMissing = true OR n.id IS NOT NULL)
-            GROUP BY h.newsletterId, n.name, n.imageUrl
+            GROUP BY h.newsletterId, n.name, n.imageUrl, t.name
             ORDER BY COUNT(h.id) DESC, h.newsletterId ASC
             LIMIT :limit
             """)
@@ -149,7 +151,8 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
             @Param("limit") int limit,
-            @Param("includeMissing") boolean includeMissing
+            @Param("includeMissing") boolean includeMissing,
+            @Param("language") String language
     );
 
     @Query("""

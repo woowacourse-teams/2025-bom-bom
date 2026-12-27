@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
 import me.bombom.api.v1.bookmark.repository.BookmarkRepository;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.highlight.repository.HighlightRepository;
 import me.bombom.api.v1.member.domain.Member;
@@ -52,7 +53,7 @@ class RecapServiceTest {
         given(member.getCreatedAt()).willReturn(LocalDateTime.of(2026, 11, 27, 0, 0));
 
         assertThat(service.checkVisibility(member, PERIOD)).isFalse();
-        assertThatThrownBy(() -> service.summarizeRecap(member, PERIOD)).isInstanceOf(CIllegalArgumentException.class);
+        assertThatThrownBy(() -> service.summarizeRecap(member, PERIOD, Language.KO)).isInstanceOf(CIllegalArgumentException.class);
         verifyNoInteractions(reads, bookmarks, highlights, challenges);
     }
 
@@ -60,7 +61,7 @@ class RecapServiceTest {
     void 아홉_편만_읽으면_보관함과_챌린지를_조회하지_않는다() {
         givenReadCount(9);
 
-        assertThatThrownBy(() -> service.summarizeRecap(member, PERIOD)).isInstanceOf(CIllegalArgumentException.class);
+        assertThatThrownBy(() -> service.summarizeRecap(member, PERIOD, Language.KO)).isInstanceOf(CIllegalArgumentException.class);
         verifyNoInteractions(bookmarks, highlights, challenges);
     }
 
@@ -77,7 +78,7 @@ class RecapServiceTest {
                         new CategoryReadCount(6L, "여행", 1)
                 ));
 
-        var reading = service.summarizeRecap(member, PERIOD).reading();
+        var reading = service.summarizeRecap(member, PERIOD, Language.KO).reading();
 
         assertThat(reading.categories()).containsExactly(
                 new Category(1L, "경제", 6), new Category(3L, "사회", 4),

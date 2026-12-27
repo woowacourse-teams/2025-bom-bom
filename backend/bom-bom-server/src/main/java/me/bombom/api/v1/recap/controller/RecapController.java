@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.resolver.LoginMember;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.recap.dto.request.RecapRequest;
@@ -16,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Recap")
@@ -46,9 +48,13 @@ public class RecapController {
     @GetMapping
     public ResponseEntity<RecapResponse> summarizeRecap(
             @LoginMember Member member,
-            @Parameter(hidden = true) @ModelAttribute RecapRequest request
+            @Parameter(hidden = true) @ModelAttribute RecapRequest request,
+            @Parameter(description = "뉴스레터 이름 표시 언어 (ko, en)")
+            @RequestParam(defaultValue = "ko") String language
     ) {
-        return privateResponse(service.summarizeRecap(member, request.toPeriod(LocalDateTime.now(clock))));
+        return privateResponse(service.summarizeRecap(
+                member, request.toPeriod(LocalDateTime.now(clock)), Language.fromQuery(language)
+        ));
     }
 
     private <T> ResponseEntity<T> privateResponse(T body) {

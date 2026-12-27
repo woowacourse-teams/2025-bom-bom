@@ -83,14 +83,14 @@ class ReadingRankingControllerTest {
     }
 
     @Test
-    void 루키_순위는_가입_60일째까지의_회원만_가입한_날부터_읽은_수로_매긴다() {
+    void 루키_순위는_가입_100일째까지의_회원만_가입한_날부터_읽은_수로_매긴다() {
         JsonPath response = getRanking("rookie", 10);
 
         assertSoftly(softly -> {
             softly.assertThat(response.getList("data.nickname")).containsExactly("마지막날루키", "새루키", "어제가입");
             softly.assertThat(response.getList("data.rank")).containsExactly(1, 1, 3);
             softly.assertThat(response.getList("data.readCount")).containsExactly(15, 15, 5);
-            softly.assertThat(response.getList("data.joinedDays")).containsExactly(60, 28, 2);
+            softly.assertThat(response.getList("data.joinedDays")).containsExactly(100, 28, 2);
             softly.assertThat(response.getList("data.rankChange")).containsExactly(0, 1, null);
             softly.assertThat(response.getList("data.isNew")).containsExactly(false, false, true);
             softly.assertThat(response.getList("data.leagueTier")).containsExactly("SPROUT", null, null);

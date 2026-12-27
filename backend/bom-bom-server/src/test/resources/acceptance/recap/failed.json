@@ -1,0 +1,11 @@
+{
+  "challenge": [
+    {"id": 4, "name": "3월 읽기 챌린지", "generation": 4, "start_date": "2026-03-02", "end_date": "2026-03-13", "total_days": 10, "is_badge_issued": false, "newsletter_group_id": 1}
+  ],
+  "challenge_participant": [
+    {"id": 4, "challenge_id": 4, "member_id": 1, "completed_days": 1, "is_survived": false, "shield": 0, "streak": 0, "created_at": "2026-02-15 00:00:00"}
+  ],
+  "challenge_daily_result": [
+    {"id": 140, "participant_id": 4, "date": "2026-03-02", "status": "COMPLETE"}
+  ]
+}

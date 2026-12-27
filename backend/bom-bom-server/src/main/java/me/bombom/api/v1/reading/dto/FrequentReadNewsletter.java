@@ -4,6 +4,7 @@ public record FrequentReadNewsletter(
 
         Long newsletterId,
         String name,
+        String imageUrl,
         long readCount
 ) {
 }

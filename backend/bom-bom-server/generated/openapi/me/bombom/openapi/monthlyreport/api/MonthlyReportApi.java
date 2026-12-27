@@ -72,8 +72,8 @@ public interface MonthlyReportApi {
    * GET /api/v1/members/me/reading/dashboard : 월간 읽기 대시보드 조회 로그인한 회원의 해당 연·월 읽기 통계를 조회합니다. 읽은 아티클
    * 수(지난 달 대비 증감 포함), 북마크 수, 자주 읽은 뉴스레터를 반환합니다.
    *
-   * @return 읽기 대시보드 조회 성공 (status code 200) or 잘못된 연·월 파라미터 요청 (status code 400) or 인증 실패 (status
-   *     code 401)
+   * @return 읽기 대시보드 조회 성공 (status code 200) or 잘못된 연·월, 조회 개수 또는 언어 (status code 400) or 인증 실패
+   *     (status code 401)
    */
   @Operation(
       operationId = "getReadingDashboard",
@@ -90,7 +90,7 @@ public interface MonthlyReportApi {
                   mediaType = "application/json",
                   schema = @Schema(implementation = ReadingDashboardResponse.class))
             }),
-        @ApiResponse(responseCode = "400", description = "잘못된 연·월 파라미터 요청"),
+        @ApiResponse(responseCode = "400", description = "잘못된 연·월, 조회 개수 또는 언어"),
         @ApiResponse(responseCode = "401", description = "인증 실패")
       },
       security = {@SecurityRequirement(name = "sessionCookie")})

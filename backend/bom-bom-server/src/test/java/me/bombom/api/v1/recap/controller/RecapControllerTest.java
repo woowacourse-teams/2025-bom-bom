@@ -62,6 +62,23 @@ class RecapControllerTest {
     }
 
     @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 번역이_있는_뉴스레터만_영문으로_표시하고_동률_순서와_편수를_유지한다() {
+        get("", "2026-02-01", "2026-02-28").statusCode(200)
+                .body("reading.topNewsletters.name", contains("뉴스픽", "IT타임즈"));
+        get("?language=en", "2026-02-01", "2026-02-28").statusCode(200)
+                .body("reading.topNewsletters.name", contains("News Pick", "IT타임즈"))
+                .body("reading.topNewsletters.newsletterId", contains(1, 2))
+                .body("reading.topNewsletters.readCount", contains(5, 5))
+                .body("reading.articleCount", equalTo(10));
+    }
+
+    @Test
+    void 지원하지_않는_리캡_언어는_거절한다() {
+        get("?language=fr", "2026-02-01", "2026-02-28").statusCode(400);
+    }
+
+    @Test
     void 보관함에_저장한_글과_문장이_없으면_빈_목록을_반환한다() {
         get("", "2026-02-01", "2026-02-28").statusCode(200)
                 .body("bookmarks.count", equalTo(0))

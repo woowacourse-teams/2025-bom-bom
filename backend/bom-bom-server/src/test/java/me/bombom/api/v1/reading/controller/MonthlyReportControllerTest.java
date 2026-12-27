@@ -2,12 +2,14 @@ package me.bombom.api.v1.reading.controller;
 
 import static me.bombom.support.acceptance.AcceptanceTestHeaders.MEMBER_ID;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
+import static org.hamcrest.Matchers.contains;
 
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import java.util.List;
 import java.util.Map;
 import me.bombom.support.acceptance.AcceptanceTest;
+import me.bombom.support.acceptance.AdditionalAcceptanceDataSet;
 import org.junit.jupiter.api.Test;
 
 @AcceptanceTest({
@@ -52,6 +54,32 @@ class MonthlyReportControllerTest {
             softly.assertThat(frequentReadNewsletters.getFirst().get("name")).isEqualTo("IT타임즈");
             softly.assertThat(frequentReadNewsletters.getFirst().get("readCount")).isEqualTo(2);
         });
+    }
+
+    @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 대시보드에서_언어에_따라_이름만_바꾸고_순위와_읽은_편수를_유지한다() {
+        authenticatedRequest()
+                .queryParams(Map.of("year", 2026, "month", 6, "limit", 2, "language", "en"))
+                .get("/api/v1/members/me/reading/dashboard")
+                .then().statusCode(200)
+                .body("frequentReadNewsletters.name", contains("IT타임즈", "News Pick"))
+                .body("frequentReadNewsletters.rank", contains(1, 2))
+                .body("frequentReadNewsletters.readCount", contains(2, 1));
+
+        authenticatedRequest()
+                .queryParams(Map.of("year", 2026, "month", 6, "limit", 2, "language", "ko"))
+                .get("/api/v1/members/me/reading/dashboard")
+                .then().statusCode(200)
+                .body("frequentReadNewsletters.name", contains("IT타임즈", "뉴스픽"));
+    }
+
+    @Test
+    void 지원하지_않는_대시보드_언어는_거절한다() {
+        authenticatedRequest()
+                .queryParams(Map.of("year", 2026, "month", 6, "limit", 2, "language", "fr"))
+                .get("/api/v1/members/me/reading/dashboard")
+                .then().statusCode(400);
     }
 
     private static List<Map<String, Object>> getReadingCalendar(int year, int month) {

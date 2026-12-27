@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.repository.ArticleReadHistoryRepository;
 import me.bombom.api.v1.bookmark.repository.BookmarkRepository;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.highlight.repository.HighlightRepository;
@@ -53,7 +54,7 @@ public class RecapService {
         return period.eligibleSince(member.getCreatedAt());
     }
 
-    public RecapResponse summarizeRecap(Member member, RecapPeriod period) {
+    public RecapResponse summarizeRecap(Member member, RecapPeriod period, Language language) {
         if (!eligible(member, period)) {
             throw new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND);
         }
@@ -66,9 +67,12 @@ public class RecapService {
             throw new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND);
         }
 
-        var newsletters = readHistoryRepository.findFrequentReadNewsletters(id, start, end, total, true);
+        var newsletters = readHistoryRepository.findFrequentReadNewsletters(
+                id, start, end, total, true, language.code()
+        );
+        String missingName = language == Language.EN ? "Newsletter" : "뉴스레터";
         var top = newsletters.stream().limit(3)
-                .map(n -> new Newsletter(n.newsletterId(), n.name() == null ? "뉴스레터" : n.name(),
+                .map(n -> new Newsletter(n.newsletterId(), n.name() == null ? missingName : n.name(),
                         n.imageUrl(), Math.toIntExact(n.readCount())))
                 .toList();
         var categories = categories(readHistoryRepository.countReadsByCategory(id, start, end), total);

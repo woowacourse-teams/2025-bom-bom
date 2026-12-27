@@ -98,11 +98,12 @@ public class BomiLook {
             case HEAD -> headItemId;
             case NECK -> neckItemId;
             case BACK -> backItemId;
+            case BODY -> null;
         };
     }
 
     /**
-     * 비어 있지 않은 슬롯의 아이템 id를 슬롯 선언 순서대로 돌려준다.
+     * 비어 있지 않은 착용 슬롯의 아이템 id를 슬롯 선언 순서대로 돌려준다.
      */
     public Map<BomiSlot, Long> equippedItemIds() {
         Map<BomiSlot, Long> equipped = new EnumMap<>(BomiSlot.class);

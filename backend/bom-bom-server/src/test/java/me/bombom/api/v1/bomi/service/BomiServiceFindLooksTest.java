@@ -51,7 +51,7 @@ class BomiServiceFindLooksTest {
     @Test
     void 기본_모습을_만들_수_없으면_저장한_적_없는_회원만_빼고_나머지_봄이는_돌려준다() {
         BomiLook savedLook = BomiLook.builder()
-                .pose(BomiPose.BOMBOM)
+                .pose(BomiPose.STANDING)
                 .hairItemId(2L)
                 .faceItemId(4L)
                 .topItemId(5L)
@@ -65,7 +65,7 @@ class BomiServiceFindLooksTest {
                 .build()));
         given(bomiItemRepository.findAll()).willReturn(List.of(BomiItem.builder()
                 .id(2L)
-                .name("남자 기본 헤어")
+                .name("남자 기본 헤어 2")
                 .slot(BomiSlot.HAIR)
                 .isBasic(true)
                 .isDefault(false)

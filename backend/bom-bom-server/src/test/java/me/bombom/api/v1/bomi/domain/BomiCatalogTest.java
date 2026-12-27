@@ -23,8 +23,9 @@ class BomiCatalogTest {
     private static final BomiItem PANTS = item(6L, BomiSlot.BOTTOM, true, true);
     private static final BomiItem SHOES = item(7L, BomiSlot.SHOES, true, true);
     private static final BomiItem MEDAL = item(9L, BomiSlot.NECK, false, false);
+    private static final BomiItem BODY = item(13L, BomiSlot.BODY, true, true);
 
-    private static final List<BomiItem> ITEMS = List.of(FEMALE_HAIR, MALE_HAIR, SMILE, SWEATER, PANTS, SHOES, MEDAL);
+    private static final List<BomiItem> ITEMS = List.of(FEMALE_HAIR, MALE_HAIR, SMILE, SWEATER, PANTS, SHOES, MEDAL, BODY);
 
     @Test
     void 기본_모습은_필수_슬롯의_기본_아이템과_서있기_포즈다() {
@@ -38,6 +39,16 @@ class BomiCatalogTest {
             softly.assertThat(look.itemIdOf(BomiSlot.BOTTOM)).isEqualTo(6L);
             softly.assertThat(look.itemIdOf(BomiSlot.SHOES)).isEqualTo(7L);
             softly.assertThat(look.itemIdOf(BomiSlot.NECK)).isNull();
+        });
+    }
+
+    @Test
+    void 맨몸은_기본_아이템이어도_착용_모습에_들어가지_않는다() {
+        BomiLook look = new BomiCatalog(ITEMS).defaultLook();
+
+        assertSoftly(softly -> {
+            softly.assertThat(look.itemIdOf(BomiSlot.BODY)).isNull();
+            softly.assertThat(look.equippedItemIds()).doesNotContainKey(BomiSlot.BODY);
         });
     }
 

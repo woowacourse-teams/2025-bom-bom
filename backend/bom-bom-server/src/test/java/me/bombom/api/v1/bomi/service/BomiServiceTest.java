@@ -35,14 +35,16 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
- * seed 아이템(V39.10.1)을 그대로 쓴다.
- * 1 여자 헤어(기본값), 2 남자 헤어, 3 미소(기본값), 4 윙크, 5 스웨터, 6 팬츠, 7 구두, 8 VIP 머리띠, 9 메달, 10 망토
+ * seed 아이템(V39.10.1, V39.10.2)을 그대로 쓴다.
+ * 1 남자 헤어 1, 2 남자 헤어 2, 3 미소(기본값), 4 윙크, 5 스웨터, 6 팬츠, 7 구두, 8 VIP 머리띠, 9 메달, 10 망토,
+ * 11 여자 헤어 1(기본값), 12 여자 헤어 2, 13 맨몸(항상 깔리는 바탕, 착용 슬롯 아님),
+ * 14 줄무늬 티, 15 후드티, 16 하프집업, 17 베이지 반바지, 18 청바지, 19 조거팬츠, 20 초록 운동화
  */
 @IntegrationTest
 class BomiServiceTest {
 
-    private static final long FEMALE_HAIR = 1L;
-    private static final long MALE_HAIR = 2L;
+    private static final long MALE_HAIR = 1L;
+    private static final long FEMALE_HAIR = 11L;
     private static final long SMILE = 3L;
     private static final long WINK = 4L;
     private static final long SWEATER = 5L;
@@ -50,6 +52,8 @@ class BomiServiceTest {
     private static final long SHOES = 7L;
     private static final long MEDAL = 9L;
     private static final long CAPE = 10L;
+    private static final long LONG_FEMALE_HAIR = 12L;
+    private static final long BODY = 13L;
 
     @Autowired
     private BomiService bomiService;
@@ -78,7 +82,7 @@ class BomiServiceTest {
         BomiItemResponse smile = items.stream().filter(item -> item.id() == SMILE).findFirst().orElseThrow();
         assertSoftly(softly -> {
             softly.assertThat(items).extracting(BomiItemResponse::id)
-                    .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L);
+                    .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L, 19L, 20L);
             softly.assertThat(sweater.slot()).isEqualTo(BomiSlot.TOP);
             softly.assertThat(sweater.isBasic()).isTrue();
             softly.assertThat(sweater.isDefault()).isTrue();
@@ -86,12 +90,43 @@ class BomiServiceTest {
                     .extracting(BomiItemImageResponse::pose, BomiItemImageResponse::zIndex)
                     .containsExactly(
                             tuple(BomiPose.STANDING, 30),
-                            tuple(BomiPose.STANDING, 40),
-                            tuple(BomiPose.BOMBOM, 30),
-                            tuple(BomiPose.BOMBOM, 40)
+                            tuple(BomiPose.STANDING, 40)
                     );
             softly.assertThat(smile.images()).extracting(BomiItemImageResponse::role)
                     .contains(BomiImageRole.BASE, BomiImageRole.BLINK);
+        });
+    }
+
+    @Test
+    void 맨몸은_기본_아이템으로_모든_레이어보다_아래에_깔린다() {
+        List<BomiItemResponse> items = bomiService.getItems();
+
+        BomiItemResponse body = items.stream().filter(item -> item.id() == BODY).findFirst().orElseThrow();
+        assertSoftly(softly -> {
+            softly.assertThat(body.slot()).isEqualTo(BomiSlot.BODY);
+            softly.assertThat(body.isBasic()).isTrue();
+            softly.assertThat(body.isDefault()).isTrue();
+            softly.assertThat(body.images())
+                    .extracting(BomiItemImageResponse::pose, BomiItemImageResponse::zIndex)
+                    .containsExactly(tuple(BomiPose.STANDING, 7));
+        });
+    }
+
+    @Test
+    void 긴_머리_헤어는_뒷머리를_가장_아래에_깔고_앞머리를_헤어_높이에_둔다() {
+        List<BomiItemResponse> items = bomiService.getItems();
+
+        BomiItemResponse longHair = items.stream().filter(item -> item.id() == LONG_FEMALE_HAIR).findFirst().orElseThrow();
+        assertSoftly(softly -> {
+            softly.assertThat(longHair.slot()).isEqualTo(BomiSlot.HAIR);
+            softly.assertThat(longHair.isBasic()).isTrue();
+            softly.assertThat(longHair.isDefault()).isFalse();
+            softly.assertThat(longHair.images())
+                    .extracting(BomiItemImageResponse::pose, BomiItemImageResponse::zIndex)
+                    .containsExactly(
+                            tuple(BomiPose.STANDING, 5),
+                            tuple(BomiPose.STANDING, 50)
+                    );
         });
     }
 
@@ -116,11 +151,11 @@ class BomiServiceTest {
 
     @Test
     void 처음_저장하면_봄이_행이_생성된다() {
-        bomiService.updateBomi(member, request(BomiPose.BOMBOM, MALE_HAIR, WINK, null));
+        bomiService.updateBomi(member, request(BomiPose.STANDING, MALE_HAIR, WINK, null));
 
         Bomi bomi = bomiRepository.findByMemberId(member.getId()).orElseThrow();
         assertSoftly(softly -> {
-            softly.assertThat(bomi.getLook().getPose()).isEqualTo(BomiPose.BOMBOM);
+            softly.assertThat(bomi.getLook().getPose()).isEqualTo(BomiPose.STANDING);
             softly.assertThat(bomi.getLook().getHairItemId()).isEqualTo(MALE_HAIR);
             softly.assertThat(bomi.getLook().getFaceItemId()).isEqualTo(WINK);
             softly.assertThat(bomi.getLook().getNeckItemId()).isNull();
@@ -131,7 +166,7 @@ class BomiServiceTest {
 
     @Test
     void 이미_저장했으면_값을_수정한다() {
-        bomiService.updateBomi(member, request(BomiPose.BOMBOM, MALE_HAIR, WINK, null));
+        bomiService.updateBomi(member, request(BomiPose.STANDING, MALE_HAIR, WINK, null));
 
         bomiService.updateBomi(member, request(BomiPose.STANDING, FEMALE_HAIR, SMILE, null));
 
@@ -184,7 +219,7 @@ class BomiServiceTest {
                 try {
                     ready.countDown();
                     start.await();
-                    bomiService.updateBomi(member, request(BomiPose.BOMBOM, MALE_HAIR, WINK, null));
+                    bomiService.updateBomi(member, request(BomiPose.STANDING, MALE_HAIR, WINK, null));
                 } catch (Throwable e) {
                     failures.add(e);
                 } finally {
@@ -224,7 +259,7 @@ class BomiServiceTest {
     @Test
     void 여러_회원의_봄이를_한_번에_조회하고_저장한_적_없는_회원은_기본_모습으로_채운다() {
         Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
-        bomiService.updateBomi(member, request(BomiPose.BOMBOM, MALE_HAIR, WINK, null));
+        bomiService.updateBomi(member, request(BomiPose.STANDING, MALE_HAIR, WINK, null));
 
         Map<Long, BomiLook> looks = bomiService.findLooks(List.of(member.getId(), other.getId()));
 

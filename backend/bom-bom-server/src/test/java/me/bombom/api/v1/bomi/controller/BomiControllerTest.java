@@ -14,7 +14,7 @@ import me.bombom.support.acceptance.ResetsAcceptanceData;
 import org.junit.jupiter.api.Test;
 
 /**
- * seed 아이템(V39.10.1)을 쓴다. 회원 1은 다독왕 메달(9)만 부여받았다.
+ * seed 아이템(V39.10.1, V39.10.2)을 쓴다. 회원 1은 다독왕 메달(9)만 부여받았다.
  */
 @AcceptanceTest({
         "acceptance/common/member.json",
@@ -36,7 +36,7 @@ class BomiControllerTest {
                 .jsonPath();
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getList("id", Long.class)).hasSize(10);
+            softly.assertThat(response.getList("id", Long.class)).hasSize(20);
             softly.assertThat(response.getString("[4].name")).isEqualTo("기본 연두 스웨터");
             softly.assertThat(response.getString("[4].slot")).isEqualTo("TOP");
             softly.assertThat(response.getBoolean("[4].isBasic")).isTrue();
@@ -45,7 +45,7 @@ class BomiControllerTest {
             softly.assertThat(response.getString("[4].images[0].role")).isEqualTo("BASE");
             softly.assertThat(response.getInt("[4].images[0].zIndex")).isEqualTo(30);
             softly.assertThat(response.getString("[4].images[0].imageUrl"))
-                    .isEqualTo("https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater.avif");
+                    .isEqualTo("https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-v2.avif");
         });
     }
 
@@ -55,7 +55,7 @@ class BomiControllerTest {
 
         assertSoftly(softly -> {
             softly.assertThat(response.getString("pose")).isEqualTo("STANDING");
-            softly.assertThat(response.getLong("items.hair")).isEqualTo(1L);
+            softly.assertThat(response.getLong("items.hair")).isEqualTo(11L);
             softly.assertThat(response.getLong("items.face")).isEqualTo(3L);
             softly.assertThat(response.getString("items.neck")).isNull();
             softly.assertThat(response.getList("ownedItemIds", Long.class)).containsExactly(9L);
@@ -65,12 +65,12 @@ class BomiControllerTest {
     @Test
     @ResetsAcceptanceData
     void 저장한_봄이를_조회할_수_있다() {
-        updateBomi(body("BOMBOM", 2L, 4L, 9L)).statusCode(200);
+        updateBomi(body("STANDING", 2L, 4L, 9L)).statusCode(200);
 
         JsonPath response = getBomi().statusCode(200).extract().jsonPath();
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getString("pose")).isEqualTo("BOMBOM");
+            softly.assertThat(response.getString("pose")).isEqualTo("STANDING");
             softly.assertThat(response.getLong("items.hair")).isEqualTo(2L);
             softly.assertThat(response.getLong("items.face")).isEqualTo(4L);
             softly.assertThat(response.getLong("items.neck")).isEqualTo(9L);
@@ -88,8 +88,8 @@ class BomiControllerTest {
     }
 
     @Test
-    void 존재하지_않는_포즈면_400을_반환한다() {
-        String code = updateBomi(body("SITTING", 1L, 3L, null)).statusCode(400).extract().jsonPath().getString("code");
+    void 없앤_봄봄_포즈로_저장하면_400을_반환한다() {
+        String code = updateBomi(body("BOMBOM", 1L, 3L, null)).statusCode(400).extract().jsonPath().getString("code");
 
         assertSoftly(softly -> softly.assertThat(code).isEqualTo("M008"));
     }

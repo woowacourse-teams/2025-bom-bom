@@ -152,12 +152,6 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
             @Param("includeMissing") boolean includeMissing
     );
 
-    default List<FrequentReadNewsletter> findFrequentReadNewsletters(
-            Long memberId, LocalDateTime start, LocalDateTime end, int limit
-    ) {
-        return findFrequentReadNewsletters(memberId, start, end, limit, false);
-    }
-
     @Query("""
             SELECT new me.bombom.api.v1.newsletter.dto.NewsletterBirthYearCount(
                 h.newsletterId,

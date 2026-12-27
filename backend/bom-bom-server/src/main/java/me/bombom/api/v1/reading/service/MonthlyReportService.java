@@ -95,7 +95,8 @@ public class MonthlyReportService {
                 member.getId(),
                 period.start(),
                 period.end(),
-                limit
+                limit,
+                false
         );
     }
 }

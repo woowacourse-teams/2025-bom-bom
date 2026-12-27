@@ -109,7 +109,7 @@ class LeagueControllerTest {
             softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.face")).isEqualTo(4);
             softly.assertThat(response.getInt("members.find { it.nickname == '활자중독' }.bomi.items.neck")).isEqualTo(9);
             softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.pose")).isNotEmpty().containsOnly("STANDING");
-            softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.hair")).containsOnly(1);
+            softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.hair")).containsOnly(11);
             softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.face")).containsOnly(3);
             softly.assertThat(response.getList("members.findAll { it.nickname != '활자중독' }.bomi.items.neck")).containsOnlyNulls();
         });

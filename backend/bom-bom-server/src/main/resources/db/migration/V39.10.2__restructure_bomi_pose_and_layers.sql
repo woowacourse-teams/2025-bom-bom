@@ -11,19 +11,27 @@ DELETE FROM bomi_item_image WHERE pose = 'BOMBOM';
 INSERT INTO bomi_item (id, name, slot, is_basic, is_default, created_at, updated_at) VALUES
     (13, '기본 맨몸', 'BODY', TRUE, TRUE, NOW(6), NOW(6));
 
--- 3. 기본 헤어가 남녀 2개씩으로 늘어 기존 헤어 이름에 번호를 붙인다.
-UPDATE bomi_item SET name = '여자 기본 헤어 1', updated_at = NOW(6) WHERE id = 1;
-UPDATE bomi_item SET name = '남자 기본 헤어 1', updated_at = NOW(6) WHERE id = 2;
+-- 3. 기본 헤어를 남녀 2개씩으로 늘린다. 카탈로그는 id 순으로 보이므로 남자 1·2(id 1·2), 여자 1·2(id 11·12) 순서가 되게 id를 다시 배정한다.
+-- 기존 id 1(여자 헤어)은 남자 헤어 1, id 2(남자 헤어)는 남자 헤어 2가 되고, 여자 헤어 1은 id 11로 옮긴다.
+-- 기본 헤어는 지금처럼 여자 헤어 1이다.
+UPDATE bomi_item SET name = '남자 기본 헤어 1', is_default = FALSE, updated_at = NOW(6) WHERE id = 1;
+UPDATE bomi_item SET name = '남자 기본 헤어 2', updated_at = NOW(6) WHERE id = 2;
 
 INSERT INTO bomi_item (id, name, slot, is_basic, is_default, created_at, updated_at) VALUES
-    (11, '남자 기본 헤어 2', 'HAIR', TRUE, FALSE, NOW(6), NOW(6)),
+    (11, '여자 기본 헤어 1', 'HAIR', TRUE, TRUE, NOW(6), NOW(6)),
     (12, '여자 기본 헤어 2', 'HAIR', TRUE, FALSE, NOW(6), NOW(6));
+
+-- 저장한 봄이가 고른 헤어가 그대로 보이도록 옮긴다. 한 문장으로 바꿔야 1→11, 2→1이 서로 섞이지 않는다.
+UPDATE bomi
+SET hair_item_id = CASE hair_item_id WHEN 1 THEN 11 WHEN 2 THEN 1 END,
+    updated_at = NOW(6)
+WHERE hair_item_id IN (1, 2);
 
 -- 4. 피부를 뺀 새 이미지로 바꾼다. 브라우저 캐시 때문에 같은 이름으로 덮어쓰지 않고 새 이름(-v2)으로 올렸다.
 UPDATE bomi_item_image
 SET image_url = CASE
-        WHEN item_id = 1 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-1-v2.avif'
-        WHEN item_id = 2 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-male-1-v2.avif'
+        WHEN item_id = 1 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-male-1-v2.avif'
+        WHEN item_id = 2 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-male-2-v2.avif'
         WHEN item_id = 5 AND z_index = 30 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-v2.avif'
         WHEN item_id = 5 AND z_index = 40 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-sleeve-standing-v2.avif'
         WHEN item_id = 6 THEN 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/bottom-basic-pants-v2.avif'
@@ -42,6 +50,6 @@ WHERE pose = 'STANDING'
 -- 뒷머리는 긴 머리에서 몸 뒤로 내려오는 부분이라 맨몸보다 아래에 깐다.
 INSERT INTO bomi_item_image (item_id, pose, role, image_url, z_index, created_at, updated_at) VALUES
     (13, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/body-base.avif', 7, NOW(6), NOW(6)),
-    (11, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-male-2-v2.avif', 50, NOW(6), NOW(6)),
+    (11, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-1-v2.avif', 50, NOW(6), NOW(6)),
     (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-back.avif', 5, NOW(6), NOW(6)),
-    (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-v2.avif', 50, NOW(6), NOW(6));
+    (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-v3.avif', 50, NOW(6), NOW(6));

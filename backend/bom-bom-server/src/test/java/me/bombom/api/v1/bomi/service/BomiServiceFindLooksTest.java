@@ -65,7 +65,7 @@ class BomiServiceFindLooksTest {
                 .build()));
         given(bomiItemRepository.findAll()).willReturn(List.of(BomiItem.builder()
                 .id(2L)
-                .name("남자 기본 헤어 1")
+                .name("남자 기본 헤어 2")
                 .slot(BomiSlot.HAIR)
                 .isBasic(true)
                 .isDefault(false)

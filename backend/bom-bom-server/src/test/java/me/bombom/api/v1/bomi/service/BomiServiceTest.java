@@ -36,14 +36,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * seed 아이템(V39.10.1, V39.10.2)을 그대로 쓴다.
- * 1 여자 헤어 1(기본값), 2 남자 헤어 1, 3 미소(기본값), 4 윙크, 5 스웨터, 6 팬츠, 7 구두, 8 VIP 머리띠, 9 메달, 10 망토,
- * 11 남자 헤어 2, 12 여자 헤어 2, 13 맨몸(항상 깔리는 바탕, 착용 슬롯 아님)
+ * 1 남자 헤어 1, 2 남자 헤어 2, 3 미소(기본값), 4 윙크, 5 스웨터, 6 팬츠, 7 구두, 8 VIP 머리띠, 9 메달, 10 망토,
+ * 11 여자 헤어 1(기본값), 12 여자 헤어 2, 13 맨몸(항상 깔리는 바탕, 착용 슬롯 아님)
  */
 @IntegrationTest
 class BomiServiceTest {
 
-    private static final long FEMALE_HAIR = 1L;
-    private static final long MALE_HAIR = 2L;
+    private static final long MALE_HAIR = 1L;
+    private static final long FEMALE_HAIR = 11L;
     private static final long SMILE = 3L;
     private static final long WINK = 4L;
     private static final long SWEATER = 5L;

@@ -55,7 +55,7 @@ class BomiControllerTest {
 
         assertSoftly(softly -> {
             softly.assertThat(response.getString("pose")).isEqualTo("STANDING");
-            softly.assertThat(response.getLong("items.hair")).isEqualTo(1L);
+            softly.assertThat(response.getLong("items.hair")).isEqualTo(11L);
             softly.assertThat(response.getLong("items.face")).isEqualTo(3L);
             softly.assertThat(response.getString("items.neck")).isNull();
             softly.assertThat(response.getList("ownedItemIds", Long.class)).containsExactly(9L);

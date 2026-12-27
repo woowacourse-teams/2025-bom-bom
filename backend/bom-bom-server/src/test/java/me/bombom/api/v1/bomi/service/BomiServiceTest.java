@@ -37,7 +37,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 /**
  * seed 아이템(V39.10.1, V39.10.2)을 그대로 쓴다.
  * 1 남자 헤어 1, 2 남자 헤어 2, 3 미소(기본값), 4 윙크, 5 스웨터, 6 팬츠, 7 구두, 8 VIP 머리띠, 9 메달, 10 망토,
- * 11 여자 헤어 1(기본값), 12 여자 헤어 2, 13 맨몸(항상 깔리는 바탕, 착용 슬롯 아님)
+ * 11 여자 헤어 1(기본값), 12 여자 헤어 2, 13 맨몸(항상 깔리는 바탕, 착용 슬롯 아님),
+ * 14 줄무늬 티, 15 후드티, 16 하프집업, 17 베이지 반바지, 18 청바지, 19 조거팬츠, 20 초록 운동화
  */
 @IntegrationTest
 class BomiServiceTest {
@@ -81,7 +82,7 @@ class BomiServiceTest {
         BomiItemResponse smile = items.stream().filter(item -> item.id() == SMILE).findFirst().orElseThrow();
         assertSoftly(softly -> {
             softly.assertThat(items).extracting(BomiItemResponse::id)
-                    .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L);
+                    .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L, 19L, 20L);
             softly.assertThat(sweater.slot()).isEqualTo(BomiSlot.TOP);
             softly.assertThat(sweater.isBasic()).isTrue();
             softly.assertThat(sweater.isDefault()).isTrue();

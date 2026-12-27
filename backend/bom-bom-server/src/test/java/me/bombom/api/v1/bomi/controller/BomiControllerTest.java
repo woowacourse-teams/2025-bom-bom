@@ -36,7 +36,7 @@ class BomiControllerTest {
                 .jsonPath();
 
         assertSoftly(softly -> {
-            softly.assertThat(response.getList("id", Long.class)).hasSize(13);
+            softly.assertThat(response.getList("id", Long.class)).hasSize(20);
             softly.assertThat(response.getString("[4].name")).isEqualTo("기본 연두 스웨터");
             softly.assertThat(response.getString("[4].slot")).isEqualTo("TOP");
             softly.assertThat(response.getBoolean("[4].isBasic")).isTrue();

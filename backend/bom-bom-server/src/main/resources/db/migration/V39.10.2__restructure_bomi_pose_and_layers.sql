@@ -53,3 +53,26 @@ INSERT INTO bomi_item_image (item_id, pose, role, image_url, z_index, created_at
     (11, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-1-v2.avif', 50, NOW(6), NOW(6)),
     (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-back.avif', 5, NOW(6), NOW(6)),
     (12, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/hair-basic-female-2-v3.avif', 50, NOW(6), NOW(6));
+
+-- 5. 기본 옷과 신발을 추가한다. 모두 기본 지급(is_basic)이고 기본 착용(is_default)은 기존 스웨터·팬츠·구두 그대로다.
+-- 상의는 몸통(30)과 소매(40) 두 장으로 나눈다. 꾸미기 화면에는 id 순으로 보인다.
+INSERT INTO bomi_item (id, name, slot, is_basic, is_default, created_at, updated_at) VALUES
+    (14, '줄무늬 티', 'TOP', TRUE, FALSE, NOW(6), NOW(6)),
+    (15, '후드티', 'TOP', TRUE, FALSE, NOW(6), NOW(6)),
+    (16, '하프집업', 'TOP', TRUE, FALSE, NOW(6), NOW(6)),
+    (17, '베이지 반바지', 'BOTTOM', TRUE, FALSE, NOW(6), NOW(6)),
+    (18, '청바지', 'BOTTOM', TRUE, FALSE, NOW(6), NOW(6)),
+    (19, '조거팬츠', 'BOTTOM', TRUE, FALSE, NOW(6), NOW(6)),
+    (20, '초록 운동화', 'SHOES', TRUE, FALSE, NOW(6), NOW(6));
+
+INSERT INTO bomi_item_image (item_id, pose, role, image_url, z_index, created_at, updated_at) VALUES
+    (14, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-green-stripe.avif', 30, NOW(6), NOW(6)),
+    (14, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-green-stripe-sleeve.avif', 40, NOW(6), NOW(6)),
+    (15, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-orange-hoodie.avif', 30, NOW(6), NOW(6)),
+    (15, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-orange-hoodie-sleeve.avif', 40, NOW(6), NOW(6)),
+    (16, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-half-zip-knit.avif', 30, NOW(6), NOW(6)),
+    (16, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-half-zip-knit-sleeve.avif', 40, NOW(6), NOW(6)),
+    (17, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/bottom-beige-shorts.avif', 20, NOW(6), NOW(6)),
+    (18, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/bottom-rollup-jeans.avif', 20, NOW(6), NOW(6)),
+    (19, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/bottom-jogger-pants.avif', 20, NOW(6), NOW(6)),
+    (20, 'STANDING', 'BASE', 'https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/shoes-green-sneakers.avif', 10, NOW(6), NOW(6));

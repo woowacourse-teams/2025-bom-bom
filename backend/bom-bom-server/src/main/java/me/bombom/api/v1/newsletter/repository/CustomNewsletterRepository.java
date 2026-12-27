@@ -12,13 +12,14 @@ public interface CustomNewsletterRepository {
             boolean includeSuspended,
             LocalDate suspendedHiddenThresholdDate
     ) {
-        return findNewslettersInfo(memberId, includeSuspended, suspendedHiddenThresholdDate, Language.KO);
+        return findNewslettersInfo(memberId, includeSuspended, suspendedHiddenThresholdDate, Language.KO, null);
     }
 
     List<NewsletterResponse> findNewslettersInfo(
             Long memberId,
             boolean includeSuspended,
             LocalDate suspendedHiddenThresholdDate,
-            Language language
+            Language language,
+            String publicationCountry
     );
 }

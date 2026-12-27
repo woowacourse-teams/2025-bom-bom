@@ -31,6 +31,8 @@ public record NewsletterWithDetailResponse(
         @NotNull
         NewsletterSource source,
 
+        String publicationCountry,
+
         @NotNull
         String mainPageUrl,
 
@@ -56,6 +58,7 @@ public record NewsletterWithDetailResponse(
             String translatedCategory,
             NewsletterPublicationStatus status,
             NewsletterSource source,
+            String publicationCountry,
             String mainPageUrl,
             String subscribeUrl,
             String issueCycle,
@@ -66,7 +69,7 @@ public record NewsletterWithDetailResponse(
         this(
                 name, description, imageUrl, categoryId,
                 CategoryTranslation.displayName(originalCategory, translatedCategory),
-                status, source, mainPageUrl, subscribeUrl,
+                status, source, publicationCountry, mainPageUrl, subscribeUrl,
                 issueCycle, previousNewsletterUrl, subscribeMethod, isSubscribed
         );
     }
@@ -85,6 +88,7 @@ public record NewsletterWithDetailResponse(
                 category.getName(),
                 newsletter.getStatus(),
                 newsletter.getSource(),
+                newsletter.getPublicationCountry(),
                 newsletterDetail.getMainPageUrl(),
                 newsletterDetail.getSubscribeUrl(),
                 newsletterDetail.getIssueCycle(),

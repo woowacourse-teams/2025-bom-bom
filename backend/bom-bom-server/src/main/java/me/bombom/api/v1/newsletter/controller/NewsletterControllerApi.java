@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
+import me.bombom.api.v1.common.validation.ValidCountryCode;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingAgeGroup;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingSort;
 import me.bombom.api.v1.newsletter.dto.CategoryNameResponse;
@@ -37,7 +38,9 @@ public interface NewsletterControllerApi {
                     카테고리 목록과 뉴스레터 목록을 함께 반환합니다.
                     - categories: 조회 조건에 부합하는 뉴스레터가 존재하는 카테고리 목록
                     - newsletters: 필터링된 뉴스레터 목록
-                    - categoryId: 특정 카테고리로 필터링합니다. 미입력 시 전체 카테고리를 반환합니다.
+                    - language는 이름과 설명의 표시 언어이며 발행 국가를 제한하지 않습니다.
+                    - publicationCountry를 생략하면 발행 국가가 등록되지 않은 뉴스레터도 포함합니다.
+                    - categoryId는 뉴스레터 목록에만 적용합니다.
                     - includeSuspended=false: 발행중(ACTIVE) 뉴스레터만 반환합니다.
                     - includeSuspended=true: 발행중(ACTIVE) 및 6개월 이내 휴재(SUSPENDED) 뉴스레터를 포함합니다.
                     - 6개월 초과 휴재(SUSPENDED)와 폐간(DISCONTINUED)은 항상 제외됩니다.
@@ -45,14 +48,16 @@ public interface NewsletterControllerApi {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "뉴스레터 목록 조회 성공"),
-            @ApiResponse(responseCode = "400", description = "지원하지 않는 언어 코드")
+            @ApiResponse(responseCode = "400", description = "지원하지 않는 언어 또는 국가 코드")
     })
     NewslettersResponse getNewsletters(
             @Parameter(hidden = true) Long memberId,
             @Parameter(description = "휴재 뉴스레터 포함 여부") @RequestParam(required = false, defaultValue = "false") boolean includeSuspended,
             @Parameter(description = "카테고리 ID (미입력 시 전체)") @RequestParam(required = false) Long categoryId,
             @Parameter(description = "응답 언어", schema = @Schema(allowableValues = {"ko", "en"}, defaultValue = "ko"))
-            @RequestParam(required = false, defaultValue = "ko") String language
+            @RequestParam(required = false, defaultValue = "ko") String language,
+            @Parameter(description = "발행 국가 코드 (ISO 3166-1 alpha-2 대문자, 생략 시 전체)", example = "GB")
+            @RequestParam(required = false) @ValidCountryCode String publicationCountry
     );
 
     @Operation(

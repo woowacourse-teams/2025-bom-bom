@@ -42,13 +42,15 @@ public class NewsletterController implements NewsletterControllerApi {
             @LoginMember(anonymous = true, allowInvalidToken = true) Long memberId,
             @RequestParam(required = false, defaultValue = "false") boolean includeSuspended,
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false, defaultValue = "ko") String language
+            @RequestParam(required = false, defaultValue = "ko") String language,
+            @RequestParam(required = false) String publicationCountry
     ) {
         return newsletterService.getNewsletters(
                 memberId,
                 includeSuspended,
                 categoryId,
-                Language.fromQuery(language)
+                Language.fromQuery(language),
+                publicationCountry
         );
     }
 

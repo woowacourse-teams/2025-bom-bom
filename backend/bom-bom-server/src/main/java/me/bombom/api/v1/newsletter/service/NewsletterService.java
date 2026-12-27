@@ -37,14 +37,16 @@ public class NewsletterService {
             Long memberId,
             boolean includeSuspended,
             Long categoryId,
-            Language language
+            Language language,
+            String publicationCountry
     ) {
         LocalDate suspendedHiddenThresholdDate = NewsletterPublicationStatus.suspendedVisibilityCutoff(clock);
         List<NewsletterResponse> allNewsletters = newsletterRepository.findNewslettersInfo(
                 memberId,
                 includeSuspended,
                 suspendedHiddenThresholdDate,
-                language
+                language,
+                publicationCountry
         );
 
         List<CategoryResponse> categories = CategoryResponse.from(allNewsletters);

@@ -6,10 +6,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.badge.domain.BadgeGrade;
 import me.bombom.api.v1.badge.service.BadgeService;
+import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.service.BomiService;
 import me.bombom.api.v1.common.ContinueReadingRankingScheduleProperties;
 import me.bombom.api.v1.common.DiscordWebhookNotifier;
 import me.bombom.api.v1.common.MonthlyRankingScheduleProperties;
@@ -87,6 +90,7 @@ public class ReadingService {
     private final MonthlyRankingScheduleProperties scheduleProps;
     private final ContinueReadingRankingScheduleProperties continueReadingRankingScheduleProperties;
     private final BadgeService badgeService;
+    private final BomiService bomiService;
     private final ContinueReadingShieldService continueReadingShieldService;
     private final ContinueReadingDailyResultService continueReadingDailyResultService;
     private final DailyReadingRankService dailyReadingRankService;
@@ -275,7 +279,15 @@ public class ReadingService {
             lastMonth.getMonthValue(),
             previousRanks.rankedDate()
         );
-        List<MonthlyReadingRankResponse> monthlyRanking = MonthlyReadingRankResponse.of(flatResults, previousRanks);
+        List<Long> memberIds = flatResults.stream()
+            .map(MonthlyReadingRankFlat::memberId)
+            .toList();
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
+        List<MonthlyReadingRankResponse> monthlyRanking = MonthlyReadingRankResponse.of(
+            flatResults,
+            previousRanks,
+            bomiLooks
+        );
         LocalDateTime rankingUpdatedAt = readingSnapshotMetaService.getSnapshotAt(ReadingSnapshotType.MONTHLY);
         ZonedDateTime serverNow = getCurrentServerZoneDateTime(scheduleProps.zoneId());
         ZonedDateTime nextRefreshAt = requireNextRankingRefresh(serverNow, scheduleProps.cronExpression());
@@ -311,7 +323,11 @@ public class ReadingService {
             lastMonth.getMonthValue(),
             previousRanks.rankedDate()
         );
-        List<ContinueReadingRankResponse> ranking = ContinueReadingRankResponse.of(flatResults, previousRanks);
+        List<Long> memberIds = flatResults.stream()
+            .map(ContinueReadingRankFlat::memberId)
+            .toList();
+        Map<Long, BomiLook> bomiLooks = bomiService.findLooks(memberIds);
+        List<ContinueReadingRankResponse> ranking = ContinueReadingRankResponse.of(flatResults, previousRanks, bomiLooks);
         LocalDateTime rankingUpdatedAt = readingSnapshotMetaService.getSnapshotAt(ReadingSnapshotType.CONTINUE);
         ZonedDateTime serverNow = getCurrentServerZoneDateTime(
             continueReadingRankingScheduleProperties.zoneId()

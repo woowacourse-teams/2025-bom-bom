@@ -17,6 +17,7 @@ public interface MonthlyReadingSnapshotRepository extends JpaRepository<MonthlyR
 
 	@Query(value = """
 		SELECT
+			ranked.member_id AS memberId,
 			ranked.nickname AS nickname,
 			ranked.rank_order AS `rank`,
 			ranked.current_count AS monthlyReadCount,
@@ -115,6 +116,7 @@ public interface MonthlyReadingSnapshotRepository extends JpaRepository<MonthlyR
 
 	@Query(value = """
 		SELECT
+			m.id AS memberId,
 			m.nickname AS nickname,
 			mr.rank_order AS `rank`,
 			mr.current_count AS monthlyReadCount,

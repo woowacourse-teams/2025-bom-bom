@@ -1,0 +1,12 @@
+{
+  "bomi": [],
+  "bomi_item_ownership": [
+    {
+      "id": 1,
+      "member_id": 1,
+      "item_id": 9,
+      "created_at": "${CURRENT_DATE_TIME}",
+      "updated_at": "${CURRENT_DATE_TIME}"
+    }
+  ]
+}

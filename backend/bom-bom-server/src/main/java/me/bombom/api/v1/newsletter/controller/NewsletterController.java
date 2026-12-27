@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.CountryCode;
 import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.resolver.LoginMember;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingAgeGroup;
@@ -50,7 +51,7 @@ public class NewsletterController implements NewsletterControllerApi {
                 includeSuspended,
                 categoryId,
                 Language.fromQuery(language),
-                publicationCountry
+                CountryCode.fromQuery(publicationCountry)
         );
     }
 

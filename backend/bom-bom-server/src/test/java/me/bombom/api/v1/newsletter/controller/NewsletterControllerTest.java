@@ -196,13 +196,14 @@ class NewsletterControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"ZZ", "kr", "en-US", "KOR"})
+    @CsvSource({"ZZ", "kr", "en-US", "KOR", "''"})
     void 잘못된_발행_국가_코드로_조회하면_400을_반환한다(String country) {
         RestAssured.given()
                 .queryParam("publicationCountry", country)
                 .get("/api/v1/newsletters")
                 .then()
-                .statusCode(400);
+                .statusCode(400)
+                .body("code", equalTo("M008"));
     }
 
     @Test

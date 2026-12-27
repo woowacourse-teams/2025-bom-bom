@@ -10,7 +10,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
-import me.bombom.api.v1.common.validation.ValidCountryCode;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingAgeGroup;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingSort;
 import me.bombom.api.v1.newsletter.dto.CategoryNameResponse;
@@ -57,7 +56,7 @@ public interface NewsletterControllerApi {
             @Parameter(description = "응답 언어", schema = @Schema(allowableValues = {"ko", "en"}, defaultValue = "ko"))
             @RequestParam(required = false, defaultValue = "ko") String language,
             @Parameter(description = "발행 국가 코드 (ISO 3166-1 alpha-2 대문자, 생략 시 전체)", example = "GB")
-            @RequestParam(required = false) @ValidCountryCode String publicationCountry
+            @RequestParam(required = false) String publicationCountry
     );
 
     @Operation(

@@ -12,6 +12,7 @@ import me.bombom.api.v1.member.dto.CategoryReadCount;
 import me.bombom.api.v1.newsletter.dto.NewsletterBirthYearCount;
 import me.bombom.api.v1.reading.dto.DailyReadCount;
 import me.bombom.api.v1.reading.dto.FrequentReadNewsletter;
+import me.bombom.api.v1.reading.dto.MonthlyReadCount;
 import me.bombom.api.v1.reading.dto.ReadCountComparison;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -19,6 +20,34 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadHistory, Long> {
+
+    // 기간 내 기록이 기준 편수 이상인지 확인하므로 읽은 순서로 정렬하지 않는다.
+    @Query(value = """
+            SELECT 1
+            FROM article_read_history
+            WHERE member_id = :memberId AND read_at >= :start AND read_at < :end
+            LIMIT 1 OFFSET :offset
+            """, nativeQuery = true)
+    Optional<Integer> findReadMarkerAtOffset(
+            @Param("memberId") Long memberId,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("offset") int offset
+    );
+
+    @Query("""
+            SELECT new me.bombom.api.v1.reading.dto.MonthlyReadCount(
+                year(h.readAt), month(h.readAt), COUNT(h.id)
+            )
+            FROM ArticleReadHistory h
+            WHERE h.memberId = :memberId AND h.readAt >= :start AND h.readAt < :end
+            GROUP BY year(h.readAt), month(h.readAt)
+            """)
+    List<MonthlyReadCount> countMonthlyReads(
+            @Param("memberId") Long memberId,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end
+    );
 
     Optional<ArticleReadHistory> findByMemberIdAndArticleId(Long memberId, Long articleId);
 
@@ -100,24 +129,27 @@ public interface ArticleReadHistoryRepository extends JpaRepository<ArticleReadH
 
     @Query("""
             SELECT new me.bombom.api.v1.reading.dto.FrequentReadNewsletter(
-                n.id,
+                h.newsletterId,
                 n.name,
+                n.imageUrl,
                 COUNT(h.id)
             )
             FROM ArticleReadHistory h
-            JOIN Newsletter n ON n.id = h.newsletterId
+            LEFT JOIN Newsletter n ON n.id = h.newsletterId
             WHERE h.memberId = :memberId
               AND h.readAt >= :start
               AND h.readAt < :end
-            GROUP BY n.id, n.name
-            ORDER BY COUNT(h.id) DESC, n.id ASC
+              AND (:includeMissing = true OR n.id IS NOT NULL)
+            GROUP BY h.newsletterId, n.name, n.imageUrl
+            ORDER BY COUNT(h.id) DESC, h.newsletterId ASC
             LIMIT :limit
             """)
     List<FrequentReadNewsletter> findFrequentReadNewsletters(
             @Param("memberId") Long memberId,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
-            @Param("limit") int limit
+            @Param("limit") int limit,
+            @Param("includeMissing") boolean includeMissing
     );
 
     @Query("""

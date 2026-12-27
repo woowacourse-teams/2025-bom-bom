@@ -11,6 +11,19 @@ import org.springframework.data.repository.query.Param;
 
 public interface ChallengeDailyResultRepository extends JpaRepository<ChallengeDailyResult, Long> {
 
+    @Query("""
+            SELECT COUNT(DISTINCT r.date)
+            FROM ChallengeDailyResult r
+            WHERE r.participantId IN :participantIds
+              AND r.date BETWEEN :start AND :end
+              AND r.status = me.bombom.api.v1.challenge.domain.ChallengeDailyStatus.COMPLETE
+            """)
+    int countAttendanceDays(
+            @Param("participantIds") List<Long> participantIds,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end
+    );
+
     boolean existsByParticipantIdAndDate(Long participantId, LocalDate date);
 
     List<ChallengeDailyResult> findByParticipantIdOrderByDateDesc(Long participantId, Pageable pageable);

@@ -19,11 +19,11 @@ public class LeagueScheduler {
     /**
      * 이번 주 리그가 없으면 연다. 월요일 0시 20초에 지난주를 마감하고 새 조를 짠다.
      *
-     * <p>10분마다 확인하는 이유는 월요일 0시에 서버가 배포 중이었거나 실패했어도 다음 확인에서 이어 가기 위해서다.
+     * <p>1분마다 확인하는 이유는 월요일 0시에 서버가 배포 중이었거나 실패했어도 다음 확인에서 이어 가기 위해서다.
      * 20초를 두는 것은 일요일 자정 직전에 읽은 비동기 읽기 이벤트가 먼저 끝나게 하려는 것이다.
      */
-    @Scheduled(cron = "${bombom.league.open-cron:20 */10 * * * *}", zone = TIME_ZONE)
-    @SchedulerLock(name = "open_league_week", lockAtLeastFor = "PT4S", lockAtMostFor = "PT5M")
+    @Scheduled(cron = "${bombom.league.open-cron:20 * * * * *}", zone = TIME_ZONE)
+    @SchedulerLock(name = "open_league", lockAtLeastFor = "PT4S", lockAtMostFor = "PT5M")
     public void openLeagueWeek() {
         leagueWeekService.openThisWeekIfAbsent();
     }

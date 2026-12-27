@@ -2,6 +2,7 @@ package me.bombom.openapi.monthlyreport.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -25,6 +26,9 @@ public record MonthlyReportDashboardRequest(
 
         @Min(1)
         @Schema(description = "자주 읽은 뉴스레터 조회 개수", requiredMode = REQUIRED)
-        int limit
+        int limit,
+
+        @Schema(description = "뉴스레터 이름을 표시할 언어. 영어 이름이 없으면 원래 이름을 반환합니다.")
+        String language
 ) {
 }

@@ -101,7 +101,7 @@ class LeagueWeekServiceTest {
         List<LeagueMember> leagueMembers = findLeagueMembers(FIRST_MONDAY);
         assertSoftly(softly -> {
             softly.assertThat(leagueMembers).extracting(LeagueMember::getMemberId)
-                    .containsExactly(streakReader.getId(), manyReader.getId());
+                    .containsExactly(streakReader.getId(), manyReader.getId(), staff.getId());
             softly.assertThat(leagueMembers).extracting(LeagueMember::getScore).containsOnly(0);
             softly.assertThat(memberLeagueRepository.findAll()).extracting(MemberLeague::getTier)
                     .containsOnly(LeagueTier.DIAMOND);

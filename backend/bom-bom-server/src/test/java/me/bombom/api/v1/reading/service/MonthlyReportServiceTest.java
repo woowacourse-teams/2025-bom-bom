@@ -114,7 +114,7 @@ class MonthlyReportServiceTest {
 
         ReadingDashboardResponse result = monthlyReportService.getReadingDashboard(
                 member,
-                new MonthlyReportDashboardRequest(targetMonth.getYear(), targetMonth.getMonthValue(), 1)
+                new MonthlyReportDashboardRequest(targetMonth.getYear(), targetMonth.getMonthValue(), 1, null)
         );
 
         assertSoftly(softly -> {

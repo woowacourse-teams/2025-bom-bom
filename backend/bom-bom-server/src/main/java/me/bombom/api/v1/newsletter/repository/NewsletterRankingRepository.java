@@ -32,7 +32,7 @@ public interface NewsletterRankingRepository extends JpaRepository<NewsletterRan
                 n.id,
                 COALESCE(t.name, n.name),
                 n.imageUrl,
-                c.name,
+                c.name, ct.name,
                 d.subscribeUrl,
                 n.source,
                 r.rankOrder,
@@ -43,6 +43,8 @@ public interface NewsletterRankingRepository extends JpaRepository<NewsletterRan
             JOIN Newsletter n ON n.id = r.newsletterId
             JOIN Category c ON c.id = n.categoryId
             JOIN NewsletterDetail d ON d.id = n.detailId
+            LEFT JOIN CategoryTranslation ct ON ct.categoryId = c.id
+                AND ct.language = :language AND :language <> 'ko'
             LEFT JOIN NewsletterTranslation t ON t.newsletterId = n.id
                 AND t.language = :language AND :language <> 'ko'
             LEFT JOIN NewsletterRanking p ON p.newsletterId = r.newsletterId

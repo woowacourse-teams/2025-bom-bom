@@ -2,6 +2,7 @@ package me.bombom.api.v1.member.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.resolver.LoginMember;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.dto.response.CategoryStatsResponse;
@@ -47,8 +48,9 @@ public class MyPageController implements MyPageApi, MyPageControllerApi {
     @GetMapping("/category-stats")
     public CategoryStatsResponse getCategoryStats(
             @LoginMember Member member,
-            @Valid @ModelAttribute MonthlyReportRequest request
+            @Valid @ModelAttribute MonthlyReportRequest request,
+            @RequestParam(defaultValue = "ko") String language
     ) {
-        return myPageService.getCategoryStats(member, request);
+        return myPageService.getCategoryStats(member, request, Language.fromQuery(language));
     }
 }

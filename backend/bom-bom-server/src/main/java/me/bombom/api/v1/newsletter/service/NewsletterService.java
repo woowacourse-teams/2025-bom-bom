@@ -9,10 +9,13 @@ import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.newsletter.domain.Newsletter;
+import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
+import me.bombom.api.v1.newsletter.dto.CategoryNameResponse;
 import me.bombom.api.v1.newsletter.dto.CategoryResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
 import me.bombom.api.v1.newsletter.dto.NewslettersResponse;
+import me.bombom.api.v1.newsletter.repository.CategoryRepository;
 import me.bombom.api.v1.newsletter.repository.NewsletterRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class NewsletterService {
 
-    private static final int SUSPENDED_HIDDEN_AFTER_MONTHS = 6;
-
     private final NewsletterRepository newsletterRepository;
+    private final CategoryRepository categoryRepository;
     private final Clock clock;
+
+    public List<CategoryNameResponse> getCategoryNames(Language language) {
+        return categoryRepository.findCategoryNames(language.code());
+    }
 
     public NewslettersResponse getNewsletters(
             Long memberId,
@@ -33,7 +39,7 @@ public class NewsletterService {
             Long categoryId,
             Language language
     ) {
-        LocalDate suspendedHiddenThresholdDate = getSuspendedHiddenThresholdDate();
+        LocalDate suspendedHiddenThresholdDate = NewsletterPublicationStatus.suspendedVisibilityCutoff(clock);
         List<NewsletterResponse> allNewsletters = newsletterRepository.findNewslettersInfo(
                 memberId,
                 includeSuspended,
@@ -61,10 +67,6 @@ public class NewsletterService {
                         .addContext(ErrorContextKeys.ENTITY_TYPE, "newsletter")
                         .addContext(ErrorContextKeys.OPERATION, "getNewsletter")
                         .addContext(ErrorContextKeys.NEWSLETTER_ID, id));
-    }
-
-    private LocalDate getSuspendedHiddenThresholdDate() {
-        return LocalDate.now(clock).minusMonths(SUSPENDED_HIDDEN_AFTER_MONTHS);
     }
 
     private List<NewsletterResponse> getCategoryFilteredNewsletters(Long categoryId, List<NewsletterResponse> allNewsletters) {

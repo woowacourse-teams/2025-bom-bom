@@ -2,6 +2,7 @@ package me.bombom.api.v1.subscribe.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +39,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class SubscribeServiceTest {
 
     private static final LocalDateTime RETRY_AT = LocalDateTime.of(2026, 1, 1, 10, 0);
+
+    @Autowired
+    private Clock clock;
 
     @Autowired
     private SubscribeService subscribeService;
@@ -122,6 +126,30 @@ class SubscribeServiceTest {
 
         assertThat(result).extracting("name").contains("English name", "기본 이름");
         assertThat(result).extracting("description").contains("한국어 설명");
+    }
+
+    @Test
+    void 폐간과_비노출_휴재만_구독_목록에서_제외한다() {
+        Member member = memberRepository.save(TestFixture.uniqueMemberFixture());
+        Category category = categoryRepository.save(TestFixture.createCategory());
+        LocalDate cutoff = LocalDate.now(clock).minusMonths(6);
+        String[] statuses = {"ACTIVE", "SUSPENDED", "SUSPENDED", "SUSPENDED", "DISCONTINUED"};
+        LocalDate[] dates = {null, null, cutoff, cutoff.minusDays(1), null};
+        for (int i = 0; i < statuses.length; i += 1) {
+            NewsletterDetail detail = newsletterDetailRepository.save(TestFixture.createNewsletterDetail(true));
+            Newsletter newsletter = newsletterRepository.save(TestFixture.createNewsletter(
+                    "뉴스레터" + i, "status" + i + "@test.com", category.getId(), detail.getId()));
+            jdbcTemplate.update("UPDATE newsletter SET status = ?, suspended_at = ? WHERE id = ?",
+                    statuses[i], dates[i], newsletter.getId());
+            subscribeRepository.save(Subscribe.builder().memberId(member.getId()).newsletterId(newsletter.getId()).build());
+        }
+
+        for (Language language : List.of(Language.KO, Language.EN)) {
+            assertThat(subscribeService.getSubscribedNewsletters(member, language))
+                    .extracting(SubscribedNewsletterResponse::name)
+                    .containsExactly("뉴스레터0", "뉴스레터1", "뉴스레터2");
+        }
+        assertThat(subscribeRepository.countByMemberId(member.getId())).isEqualTo(5);
     }
 
     @Test

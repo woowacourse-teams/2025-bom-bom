@@ -9,8 +9,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
+import java.util.List;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingAgeGroup;
 import me.bombom.api.v1.newsletter.domain.NewsletterRankingSort;
+import me.bombom.api.v1.newsletter.dto.CategoryNameResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterRankingResponse;
 import me.bombom.api.v1.newsletter.dto.NewsletterWithDetailResponse;
 import me.bombom.api.v1.newsletter.dto.NewslettersResponse;
@@ -22,6 +24,12 @@ public interface NewsletterControllerApi {
     String DEFAULT_RANKING_LIMIT = "20";
     int MAX_RANKING_LIMIT = 100;
     String RANKING_LIMIT_MESSAGE = "limit는 " + MAX_RANKING_LIMIT + " 이하의 값이어야 합니다.";
+
+    @Operation(summary = "뉴스레터 카테고리 원문과 표시 이름 조회")
+    List<CategoryNameResponse> getCategoryNames(
+            @Parameter(description = "카테고리 표시 언어", schema = @Schema(allowableValues = {"ko", "en"}, defaultValue = "ko"))
+            @RequestParam(defaultValue = "ko") String language
+    );
 
     @Operation(
             summary = "뉴스레터 목록 조회",

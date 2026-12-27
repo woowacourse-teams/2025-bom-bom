@@ -1,6 +1,7 @@
 package me.bombom.api.v1.newsletter.repository;
 
 import static me.bombom.api.v1.newsletter.domain.QCategory.category;
+import static me.bombom.api.v1.newsletter.domain.QCategoryTranslation.categoryTranslation;
 import static me.bombom.api.v1.newsletter.domain.QNewsletter.newsletter;
 import static me.bombom.api.v1.newsletter.domain.QNewsletterDetail.newsletterDetail;
 import static me.bombom.api.v1.newsletter.domain.QNewsletterTranslation.newsletterTranslation;
@@ -43,6 +44,7 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         newsletterDetail.subscribeUrl,
                         category.id,
                         category.name,
+                        categoryTranslation.name,
                         newsletter.status,
                         newsletter.source,
                         isSubscribedCondition
@@ -53,6 +55,8 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         .and(language == Language.KO ? Expressions.FALSE : newsletterTranslation.language.eq(language.code())))
                 .leftJoin(newsletterSubscriptionCount).on(newsletterSubscriptionCount.newsletterId.eq(newsletter.id))
                 .join(category).on(category.id.eq(newsletter.categoryId))
+                .leftJoin(categoryTranslation).on(categoryTranslation.categoryId.eq(category.id)
+                        .and(language == Language.KO ? Expressions.FALSE : categoryTranslation.language.eq(language.code())))
                 .where(publicationStatusCondition)
                 .orderBy(
                         newsletterSubscriptionCount.total.coalesce(0).desc(),

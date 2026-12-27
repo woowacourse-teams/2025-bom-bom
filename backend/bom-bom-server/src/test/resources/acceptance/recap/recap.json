@@ -1,0 +1,59 @@
+{
+  "member": [
+    {"id": 1, "provider": "provider", "provider_id": "acceptance-member", "email": "acceptance@bombom.news", "nickname": "봄이", "gender": "FEMALE", "role_id": 1, "created_at": "2026-01-31 17:00:00", "updated_at": "${CURRENT_DATE_TIME}"}
+  ],
+  "category": [
+    {"id": 1, "name": "경제"},
+    {"id": 2, "name": "테크"}
+  ],
+  "newsletter_detail": [
+    {"id": 1, "main_page_url": "https://news.example.com", "subscribe_url": "https://news.example.com/subscribe", "issue_cycle": "매일 발행", "subscribe_count": 1000, "sender": "뉴스픽"},
+    {"id": 2, "main_page_url": "https://it.example.com", "subscribe_url": "https://it.example.com/subscribe", "issue_cycle": "매주 월요일", "subscribe_count": 850, "sender": "IT타임즈"}
+  ],
+  "newsletter": [
+    {"id": 1, "name": "뉴스픽", "description": "설명", "image_url": "https://cdn.bombom.me/news.png", "email": "news@example.com", "category_id": 1, "detail_id": 1, "status": "ACTIVE", "source": "EXTERNAL"},
+    {"id": 2, "name": "IT타임즈", "description": "설명", "image_url": "https://cdn.bombom.me/it.png", "email": "it@example.com", "category_id": 2, "detail_id": 2, "status": "ACTIVE", "source": "EXTERNAL"}
+  ],
+  "article_read_history": [
+    {"id": 1, "member_id": 1, "article_id": 1, "newsletter_id": 2, "category_id": 2, "read_at": "2026-02-01 00:00:00"},
+    {"id": 2, "member_id": 1, "article_id": 2, "newsletter_id": 1, "category_id": 1, "read_at": "2026-02-02 00:00:00"},
+    {"id": 3, "member_id": 1, "article_id": 3, "newsletter_id": 2, "category_id": 2, "read_at": "2026-02-03 00:00:00"},
+    {"id": 4, "member_id": 1, "article_id": 4, "newsletter_id": 1, "category_id": 1, "read_at": "2026-02-04 00:00:00"},
+    {"id": 5, "member_id": 1, "article_id": 5, "newsletter_id": 2, "category_id": 2, "read_at": "2026-02-05 00:00:00"},
+    {"id": 6, "member_id": 1, "article_id": 6, "newsletter_id": 1, "category_id": 1, "read_at": "2026-02-06 00:00:00"},
+    {"id": 7, "member_id": 1, "article_id": 7, "newsletter_id": 2, "category_id": 2, "read_at": "2026-02-07 00:00:00"},
+    {"id": 8, "member_id": 1, "article_id": 8, "newsletter_id": 1, "category_id": 1, "read_at": "2026-02-08 00:00:00"},
+    {"id": 9, "member_id": 1, "article_id": 9, "newsletter_id": 2, "category_id": 2, "read_at": "2026-02-09 00:00:00"},
+    {"id": 10, "member_id": 1, "article_id": 10, "newsletter_id": 1, "category_id": 1, "read_at": "2026-02-10 00:00:00"}
+  ],
+  "article": [
+    {"id": 1, "title": "뉴스", "contents": "<h1>아티클</h1>", "contents_text": "아티클", "thumbnail_url": "https://example.com/images/thumb.png", "expected_read_time": 5, "contents_summary": "요약", "is_read": false, "member_id": 1, "newsletter_id": 1, "arrived_date_time": "2025-07-15 09:55:00"}
+  ],
+  "bookmark": [
+    {"id": 1, "member_id": 1, "article_id": 1, "created_at": "2026-06-01 10:00:00.000000", "updated_at": "2026-06-01 10:00:00.000000"}
+  ],
+  "highlight": [
+    {"id": 1, "member_id": 1, "article_id": 1, "newsletter_id": 1, "start_offset": 0, "startxpath": "div[0]/p[0]", "end_offset": 10, "endxpath": "div[0]/p[0]", "color": "#ffeb3b", "title": "뉴스", "text": "첫 번째 하이라이트", "memo": "메모", "created_at": "2026-06-05 10:00:00"}
+  ],
+  "newsletter_group": [
+    {"id": 1, "name": "그룹"}
+  ],
+  "badge": [],
+  "challenge": [
+    {"id": 1, "name": "챌린지", "generation": 1, "start_date": "2026-05-04", "end_date": "2026-05-15", "total_days": 10, "is_badge_issued": false, "newsletter_group_id": 1}
+  ],
+  "challenge_participant": [
+    {"id": 1, "challenge_id": 1, "member_id": 1, "challenge_team_id": null, "completed_days": 9, "is_survived": true, "shield": 0, "streak": 0, "created_at": "2026-02-28 00:00:00"}
+  ],
+  "challenge_daily_result": [
+    {"id": 1, "participant_id": 1, "date": "2026-05-04", "status": "COMPLETE"},
+    {"id": 2, "participant_id": 1, "date": "2026-05-05", "status": "SHIELD"},
+    {"id": 3, "participant_id": 1, "date": "2026-05-06", "status": "COMPLETE"},
+    {"id": 4, "participant_id": 1, "date": "2026-05-07", "status": "COMPLETE"},
+    {"id": 5, "participant_id": 1, "date": "2026-05-08", "status": "COMPLETE"},
+    {"id": 6, "participant_id": 1, "date": "2026-05-11", "status": "COMPLETE"},
+    {"id": 7, "participant_id": 1, "date": "2026-05-12", "status": "COMPLETE"},
+    {"id": 8, "participant_id": 1, "date": "2026-05-13", "status": "COMPLETE"},
+    {"id": 9, "participant_id": 1, "date": "2026-05-14", "status": "COMPLETE"}
+  ]
+}

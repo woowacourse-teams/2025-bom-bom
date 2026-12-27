@@ -139,9 +139,10 @@ aws lambda invoke --function-name bombom-analytics-batch-dev --cli-read-timeout 
 |---|---|---|
 | `sql/mart/ranking_effect.sql` | `mart.ranking_effect_*` (기준표, 주별, 날짜별, 같은 회원, 습관별, 요약) | 운영 mart에 있음 |
 | `sql/mart/ranking_usage_daily.sql` | `mart.ranking_usage_daily`, `mart.ranking_usage_click_daily` (GA4) | 운영 mart에 있음 |
+| `sql/mart/ranking_chart.sql` | `mart.ranking_chart_summary`, `ranking_chart_weekly`, `ranking_chart_usage_daily` (Looker Studio 페이지용, 위 두 파일의 뷰를 읽음) | 운영 mart에 있음 |
 | `sql/mart/league.sql` | `mart.league_weekly`, `league_retention`, `league_cohort_retention`, `league_demotion_push` | 리그 테이블이 core에 들어온 뒤 실행 |
 
-- 기간은 `mart.ranking_effect_period` 한 곳에서 정합니다: 도입 전 2026-11-23~12-20, 도입 주 12-21~12-27, 도입 후 12-28~. 다른 뷰에는 날짜를 적지 않습니다.
+- 기간은 `mart.ranking_effect_period` 한 곳에서 정합니다: 도입 전 2026-11-23~12-20, 도입 주 12-21~12-27, 도입 후 12-28~. 다른 뷰에는 날짜를 적지 않습니다. 배포일(12-26) 방문 비율을 비우는 `ranking_chart_usage_daily`만 예외입니다.
 - 칸 설명과 읽을 때 주의할 점은 각 SQL 파일의 주석에 있습니다.
 
 ## 아직 정하지 않았거나 확인하지 않은 것

@@ -32,7 +32,7 @@ record RecapPeriod(LocalDate start, LocalDate end, LocalDateTime now) {
     }
 
     private static CIllegalArgumentException invalid() {
-        return new CIllegalArgumentException(ErrorDetail.INVALID_RECAP_PERIOD);
+        return new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE);
     }
 
     LocalDateTime endExclusive() {

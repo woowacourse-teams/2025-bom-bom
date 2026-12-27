@@ -8,10 +8,6 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum ErrorDetail {
 
-    INVALID_RECAP_PERIOD(HttpStatus.BAD_REQUEST, "INVALID_RECAP_PERIOD", "리캡 조회 기간을 확인해 주세요."),
-    RECAP_NOT_AVAILABLE(HttpStatus.NOT_FOUND, "RECAP_NOT_AVAILABLE", "조회할 수 있는 리캡이 없어요."),
-    RECAP_TEMPORARILY_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "RECAP_TEMPORARILY_UNAVAILABLE", "잠시 후 다시 시도해 주세요."),
-
     /*
      * M : 모두 사용
      */

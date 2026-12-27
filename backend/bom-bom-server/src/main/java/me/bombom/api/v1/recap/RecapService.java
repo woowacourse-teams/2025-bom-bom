@@ -53,7 +53,7 @@ class RecapService {
 
     public RecapResponse get(Member member, RecapPeriod period) {
         if (!eligible(member, period)) {
-            throw new CIllegalArgumentException(ErrorDetail.RECAP_NOT_AVAILABLE);
+            throw new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND);
         }
         long id = member.getId();
         LocalDateTime start = period.start().atStartOfDay();
@@ -61,7 +61,7 @@ class RecapService {
         var counts = readHistoryRepository.countMonthlyReads(id, start, end);
         int total = Math.toIntExact(counts.stream().mapToLong(MonthlyReadCount::count).sum());
         if (total < MINIMUM_READS) {
-            throw new CIllegalArgumentException(ErrorDetail.RECAP_NOT_AVAILABLE);
+            throw new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND);
         }
 
         var newsletters = readHistoryRepository.findFrequentReadNewsletters(id, start, end, total, true);

@@ -50,7 +50,7 @@ class RecapControllerTest {
     @AdditionalAcceptanceDataSet("acceptance/recap/cutoff.json")
     void 다른_회원의_한_편은_노출_조건과_보관함에_포함하지_않는다() {
         get("/visibility", "2026-02-04", "2026-12-26").statusCode(200).body(equalTo("false"));
-        get("", "2026-02-04", "2026-12-26").statusCode(404).body("code", equalTo("RECAP_NOT_AVAILABLE"));
+        get("", "2026-02-04", "2026-12-26").statusCode(404).body("code", equalTo("M003"));
         get("", "2026-02-03", "2026-12-26").statusCode(200)
                 .body("reading.articleCount", equalTo(10))
                 .body("bookmarks.count", equalTo(3))
@@ -80,7 +80,7 @@ class RecapControllerTest {
         get("/visibility", "2026-02-01", "2026-02-27").statusCode(200).body(equalTo("false"));
         get("/visibility", "2026-02-02", "2026-02-28").statusCode(200).body(equalTo("false"));
         get("/visibility", "2026-02-01", "2026-02-28").statusCode(200).body(equalTo("true"));
-        get("", "2026-02-02", "2026-02-28").statusCode(404).body("code", equalTo("RECAP_NOT_AVAILABLE"));
+        get("", "2026-02-02", "2026-02-28").statusCode(404).body("code", equalTo("M003"));
         get("", "2026-02-01", "2026-02-28").statusCode(200)
                 .body("challenge", not(hasKey("status")))
                 .body("challenge.participatedCount", equalTo(0))
@@ -135,7 +135,7 @@ class RecapControllerTest {
     void 중복_날짜를_거절한다() {
         RestAssured.given().header(MEMBER_ID, 1L)
                 .get(PATH + "?startDate=2026-01-01&startDate=2026-01-02&endDate=2026-01-03")
-                .then().statusCode(400).body("code", equalTo("INVALID_RECAP_PERIOD"));
+                .then().statusCode(400).body("code", equalTo("M001"));
     }
 
     @Test

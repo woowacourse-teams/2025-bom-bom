@@ -6,24 +6,16 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import me.bombom.api.v1.common.exception.ErrorDetail;
-import me.bombom.api.v1.common.exception.ErrorResponse;
 import me.bombom.api.v1.common.resolver.LoginMember;
 import me.bombom.api.v1.member.domain.Member;
-import org.springframework.dao.DataAccessResourceFailureException;
-import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.util.MultiValueMap;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-@Slf4j
 @Tag(name = "Recap")
 @RestController
 @RequiredArgsConstructor
@@ -59,13 +51,5 @@ public class RecapController {
 
     private <T> ResponseEntity<T> privateResponse(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore().cachePrivate()).body(body);
-    }
-
-    @ExceptionHandler({TransientDataAccessException.class, DataAccessResourceFailureException.class,
-            CannotCreateTransactionException.class})
-    public ResponseEntity<ErrorResponse> unavailable(Exception e) {
-        log.error("리캡 조회 실패", e);
-        ErrorDetail error = ErrorDetail.RECAP_TEMPORARILY_UNAVAILABLE;
-        return ResponseEntity.status(error.getStatus()).body(ErrorResponse.from(error));
     }
 }

@@ -15,6 +15,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.CountryCode;
 import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
@@ -31,7 +32,7 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
             boolean includeSuspended,
             LocalDate suspendedHiddenThresholdDate,
             Language language,
-            String publicationCountry
+            CountryCode publicationCountry
     ) {
         BooleanExpression publicationStatusCondition = createStatusCondition(includeSuspended, suspendedHiddenThresholdDate);
         BooleanExpression isSubscribedCondition = createIsSubscribedCondition(memberId);
@@ -61,7 +62,7 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         .and(language == Language.KO ? Expressions.FALSE : categoryTranslation.language.eq(language.code())))
                 .where(
                         publicationStatusCondition,
-                        publicationCountry == null ? null : newsletter.publicationCountry.eq(publicationCountry)
+                        publicationCountry == null ? null : newsletter.publicationCountry.eq(publicationCountry.value())
                 )
                 .orderBy(
                         newsletterSubscriptionCount.total.coalesce(0).desc(),

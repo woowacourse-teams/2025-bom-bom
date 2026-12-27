@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.CountryCode;
 import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
@@ -38,7 +39,7 @@ public class NewsletterService {
             boolean includeSuspended,
             Long categoryId,
             Language language,
-            String publicationCountry
+            CountryCode publicationCountry
     ) {
         LocalDate suspendedHiddenThresholdDate = NewsletterPublicationStatus.suspendedVisibilityCutoff(clock);
         List<NewsletterResponse> allNewsletters = newsletterRepository.findNewslettersInfo(

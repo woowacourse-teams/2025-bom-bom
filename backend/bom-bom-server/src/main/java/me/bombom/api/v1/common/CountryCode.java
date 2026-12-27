@@ -5,18 +5,19 @@ import java.util.Set;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 
-public final class CountryCode {
+public record CountryCode(String value) {
 
+    // ISO 3166-1의 두 글자 국가 코드 목록을 가져온다. 예를 들어 대한민국은 KR, 미국은 US, 영국은 GB다.
     private static final Set<String> ISO_CODES = Locale.getISOCountries(Locale.IsoCountryCode.PART1_ALPHA2);
 
-    private CountryCode() {
+    public CountryCode {
+        if (value == null || !ISO_CODES.contains(value)) {
+            throw new CIllegalArgumentException(ErrorDetail.INVALID_REQUEST_PARAMETER_VALIDATION)
+                    .addContext("publicationCountry", value);
+        }
     }
 
-    public static String fromQuery(String code) {
-        if (code == null || ISO_CODES.contains(code)) {
-            return code;
-        }
-        throw new CIllegalArgumentException(ErrorDetail.INVALID_REQUEST_PARAMETER_VALIDATION)
-                .addContext("publicationCountry", code);
+    public static CountryCode fromQuery(String code) {
+        return code == null ? null : new CountryCode(code);
     }
 }

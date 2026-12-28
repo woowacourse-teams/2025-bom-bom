@@ -154,6 +154,64 @@ class NewsletterControllerTest {
     }
 
     @Test
+    @AdditionalAcceptanceDataSet("acceptance/newsletter/translated-name.json")
+    void 한국_발행_뉴스레터를_영어로_조회한다() {
+        var result = requestNewsletters(Map.of("language", "en", "publicationCountry", "KR"), false);
+
+        assertThat(newsletters(result)).extracting(n -> n.get("newsletterId")).containsExactlyInAnyOrder(1, 4);
+        assertThat(newsletters(result)).extracting(n -> n.get("publicationCountry")).containsOnly("KR");
+        assertThat(newsletters(result)).extracting(n -> n.get("name")).contains("News Pick");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"US, 3", "GB, 2"})
+    void 지정한_국가에서_발행한_뉴스레터만_조회한다(String country, int newsletterId) {
+        var result = requestNewsletters(Map.of("publicationCountry", country), false);
+
+        assertThat(newsletters(result)).extracting(n -> n.get("newsletterId")).containsExactly(newsletterId);
+    }
+
+    @Test
+    void 발행_국가로_카테고리를_좁히고_선택한_카테고리의_뉴스레터만_반환한다() {
+        RestAssured.get("/api/v1/newsletters?publicationCountry=US&categoryId=3").then()
+                .statusCode(200)
+                .body("categories.id", equalTo(List.of(3)))
+                .body("newsletters.newsletterId", equalTo(List.of(3)))
+                .body("newsletters.publicationCountry", equalTo(List.of("US")));
+    }
+
+    @Test
+    void 발행_국가_필터를_생략하면_모든_국가의_뉴스레터를_조회한다() {
+        assertThat(newsletters(requestNewsletters(Map.of(), false)))
+                .extracting(n -> n.get("publicationCountry"))
+                .containsExactlyInAnyOrder("KR", "GB", "US", "KR");
+    }
+
+    @Test
+    void 발행_국가를_지정하지_않고_등록한_뉴스레터의_기본값은_한국이다() {
+        assertThat(requestNewsletterDetail(4, false)).containsEntry("publicationCountry", "KR");
+        assertThat(requestNewsletterDetail(2, false)).containsEntry("publicationCountry", "GB");
+    }
+
+    @Test
+    void 선택한_카테고리에_해당_발행_국가가_없으면_뉴스레터_목록이_비어_있다() {
+        var result = requestNewsletters(Map.of("publicationCountry", "US", "categoryId", 1), false);
+
+        assertThat(newsletters(result)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ZZ", "kr", "en-US", "KOR", "''"})
+    void 잘못된_발행_국가_코드로_조회하면_400을_반환한다(String country) {
+        RestAssured.given()
+                .queryParam("publicationCountry", country)
+                .get("/api/v1/newsletters")
+                .then()
+                .statusCode(400)
+                .body("code", equalTo("M008"));
+    }
+
+    @Test
     void categoryId로_뉴스레터를_필터링한다() {
         Map<String, Object> result = requestNewsletters(Map.of("categoryId", 3), false);
         List<Map<String, Object>> newsletters = newsletters(result);

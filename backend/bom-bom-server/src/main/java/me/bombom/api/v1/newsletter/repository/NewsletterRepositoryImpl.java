@@ -15,6 +15,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.CountryCode;
 import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
@@ -30,7 +31,8 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
             Long memberId,
             boolean includeSuspended,
             LocalDate suspendedHiddenThresholdDate,
-            Language language
+            Language language,
+            CountryCode publicationCountry
     ) {
         BooleanExpression publicationStatusCondition = createStatusCondition(includeSuspended, suspendedHiddenThresholdDate);
         BooleanExpression isSubscribedCondition = createIsSubscribedCondition(memberId);
@@ -47,6 +49,7 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         categoryTranslation.name,
                         newsletter.status,
                         newsletter.source,
+                        newsletter.publicationCountry,
                         isSubscribedCondition
                 ))
                 .from(newsletter)
@@ -57,7 +60,10 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                 .join(category).on(category.id.eq(newsletter.categoryId))
                 .leftJoin(categoryTranslation).on(categoryTranslation.categoryId.eq(category.id)
                         .and(language == Language.KO ? Expressions.FALSE : categoryTranslation.language.eq(language.code())))
-                .where(publicationStatusCondition)
+                .where(
+                        publicationStatusCondition,
+                        publicationCountry == null ? null : newsletter.publicationCountry.eq(publicationCountry.value())
+                )
                 .orderBy(
                         newsletterSubscriptionCount.total.coalesce(0).desc(),
                         newsletter.name.asc()

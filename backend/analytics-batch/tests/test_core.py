@@ -1,6 +1,6 @@
 import gzip
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -356,8 +356,11 @@ def test_specs_leave_out_personal_and_body_columns():
                  "provider_id", "contents", "contents_text", "title", "unsubscribe_url", "detail",
                  "last_error"}
     for spec in core.TABLES.values():
-        assert not forbidden & set(spec.column_names), spec.name
+        # newsletter_ranking의 age_group은 회원이 아니라 순위표의 구분이다(회원 번호가 없는 집계)
+        allowed = {"age_group"} if spec is core.NEWSLETTER_RANKING else set()
+        assert not (forbidden - allowed) & set(spec.column_names), spec.name
         assert spec.key in spec.column_names
+    assert "member_id" not in core.NEWSLETTER_RANKING.column_names
 
 
 def test_snapshot_of_league_member_reflects_settlement_and_withdrawal():
@@ -376,3 +379,30 @@ def test_snapshot_of_league_member_reflects_settlement_and_withdrawal():
     assert sorted(sink.core) == [1, 3]
     assert sink.core[1]["result"] == "PROMOTED"
     assert sink.core[1]["daily_read_counts"] == "0100000"  # 앞자리 0이 사라지지 않는다
+
+
+def test_newsletter_ranking_history_survives_deletion_in_the_source():
+    """서버는 바로 앞 날짜의 순위까지만 남긴다. 원본에서 지워진 날짜도 core에는 남아야 한다."""
+
+    def ranking(row_id, day, newsletter_id, rank):
+        row = {name: None for name in core.NEWSLETTER_RANKING.column_names}
+        return row | {
+            "id": row_id,
+            "ranked_date": date(2027, 1, day),
+            "sort_type": "SUBSCRIBER_COUNT",
+            "age_group": "ALL",
+            "newsletter_id": newsletter_id,
+            "rank_order": rank,
+        }
+
+    days = {day: [ranking(day * 2 - 1, day, 10, 1), ranking(day * 2, day, 20, 2)] for day in range(1, 5)}
+    store, sink = FakeStore(), FakeSink()
+
+    # 배치가 보는 원본은 최근 이틀치뿐이다. 3일 순위를 옮길 배치가 한 번 실패해도 다음 배치가 함께 옮긴다.
+    for visible in ([days[1]], [days[1], days[2]], [days[3], days[4]]):
+        source = FakeSource([row for day in visible for row in day])
+        run(source, store, sink, core.Settings(overlap_rows=1), spec=core.NEWSLETTER_RANKING)
+
+    ranks = {(row["ranked_date"], row["newsletter_id"]): row["rank_order"] for row in sink.core.values()}
+    assert len(sink.core) == 8
+    assert ranks == {(f"2027-01-0{day}", n): r for day in days for n, r in ((10, 1), (20, 2))}

@@ -1,5 +1,6 @@
 package me.bombom.api.v1.bomi.service;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.assertj.core.groups.Tuple.tuple;
 
@@ -14,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.bomi.domain.Bomi;
 import me.bombom.api.v1.bomi.domain.BomiImageRole;
+import me.bombom.api.v1.bomi.domain.BomiItem;
 import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
 import me.bombom.api.v1.bomi.domain.BomiLook;
 import me.bombom.api.v1.bomi.domain.BomiPose;
@@ -24,12 +26,14 @@ import me.bombom.api.v1.bomi.dto.response.BomiItemImageResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiItemResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiResponse;
 import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.repository.MemberRepository;
 import me.bombom.support.integration.IntegrationTest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,11 +71,49 @@ class BomiServiceTest {
     @Autowired
     private MemberRepository memberRepository;
 
+    @Autowired
+    private BomiItemRepository bomiItemRepository;
+
     private Member member;
+
+    // bomi_item은 seed라 테스트 정리 대상이 아니다. 테스트에서 넣은 아이템은 직접 지운다.
+    private final List<Long> addedItemIds = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         member = memberRepository.save(TestFixture.uniqueMemberFixture());
+    }
+
+    @AfterEach
+    void tearDown() {
+        bomiItemRepository.deleteAllById(addedItemIds);
+        addedItemIds.clear();
+    }
+
+    @Test
+    void 카탈로그는_비공개_아이템을_빼고_같은_슬롯_안에서_표시_순서대로_돌려준다() {
+        BomiItem first = addHair("가장 앞 헤어", true, 0);
+        BomiItem hidden = addHair("숨긴 헤어", false, 2);
+
+        List<BomiItemResponse> items = bomiService.getItems();
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).extracting(BomiItemResponse::id).doesNotContain(hidden.getId());
+            softly.assertThat(items).filteredOn(item -> item.slot() == BomiSlot.HAIR)
+                    .extracting(BomiItemResponse::id)
+                    .containsExactly(first.getId(), MALE_HAIR, 2L, FEMALE_HAIR, LONG_FEMALE_HAIR);
+        });
+    }
+
+    @Test
+    void 비공개_아이템을_착용하면_예외가_발생하고_저장하지_않는다() {
+        BomiItem hidden = addHair("숨긴 헤어", false, 2);
+
+        assertThatThrownBy(() -> bomiService.updateBomi(member, request(BomiPose.STANDING, hidden.getId(), SMILE, null)))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .extracting("errorDetail")
+                .isEqualTo(ErrorDetail.INVALID_INPUT_VALUE);
+        assertSoftly(softly -> softly.assertThat(bomiRepository.findByMemberId(member.getId())).isEmpty());
     }
 
     @Test
@@ -81,8 +123,10 @@ class BomiServiceTest {
         BomiItemResponse sweater = items.stream().filter(item -> item.id() == SWEATER).findFirst().orElseThrow();
         BomiItemResponse smile = items.stream().filter(item -> item.id() == SMILE).findFirst().orElseThrow();
         assertSoftly(softly -> {
-            softly.assertThat(items).extracting(BomiItemResponse::id)
-                    .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L, 13L, 14L, 15L, 16L, 17L, 18L, 19L, 20L);
+            softly.assertThat(items).hasSize(20);
+            softly.assertThat(items).filteredOn(item -> item.slot() == BomiSlot.HAIR)
+                    .extracting(BomiItemResponse::id)
+                    .containsExactly(MALE_HAIR, 2L, FEMALE_HAIR, LONG_FEMALE_HAIR);
             softly.assertThat(sweater.slot()).isEqualTo(BomiSlot.TOP);
             softly.assertThat(sweater.isBasic()).isTrue();
             softly.assertThat(sweater.isDefault()).isTrue();
@@ -285,5 +329,18 @@ class BomiServiceTest {
 
     private static UpdateBomiRequest request(BomiPose pose, long hair, long face, Long neck) {
         return new UpdateBomiRequest(pose, new BomiItemsRequest(hair, face, SWEATER, PANTS, SHOES, null, neck, null));
+    }
+
+    private BomiItem addHair(String name, boolean isVisible, int displayOrder) {
+        BomiItem item = bomiItemRepository.save(BomiItem.builder()
+                .name(name)
+                .slot(BomiSlot.HAIR)
+                .isBasic(true)
+                .isDefault(false)
+                .isVisible(isVisible)
+                .displayOrder(displayOrder)
+                .build());
+        addedItemIds.add(item.getId());
+        return item;
     }
 }

@@ -22,6 +22,7 @@
 | `league_member` | 전체 교체 | id, week_id, member_id, group_id, score, read_count, daily_read_counts, visit_mask, reached_at, final_rank, result, result_checked_at, created_at, updated_at |
 | `member_league` | 전체 교체 | id, member_id, tier, idle_weeks, keep_weeks, created_at, updated_at (지난 단계는 raw의 실행별 전체본으로 봄) |
 | `league_demotion_notification` | 전체 교체 | id, week_id, member_id, tier, status, attempts, created_at, updated_at (발송 오류 원문 `last_error`는 제외) |
+| `newsletter_ranking` | 증분 | id, ranked_date, sort_type, age_group, newsletter_id, rank_order, created_at (운영은 최근 이틀치만 보관, BigQuery는 계속 남음) |
 
 - **증분:** 추가만 되는 테이블입니다. 마지막 id 이후만 읽어 core에 합칩니다.
 - **전체 교체:** 값이 바뀌거나 지워지는 작은 테이블입니다. 매번 전체를 읽어 raw에 덧붙이고, 행 수가 맞으면 core를 그 실행 분량으로 통째로 바꿉니다. raw에는 날짜별 전체본이 남아서 과거 상태를 볼 수 있습니다.
@@ -69,7 +70,7 @@ EventBridge Scheduler (매일 01:00 KST)
 | `BIGQUERY_LOCATION` | `asia-northeast3` | |
 | `BIGQUERY_RAW_DATASET`, `BIGQUERY_CORE_DATASET` | `raw`, `core` | dev는 `dev_raw`, `dev_core` |
 | `GOOGLE_APPLICATION_CREDENTIALS` | 없음 | `/var/task/gcp-credentials.json` |
-| `TABLES` | `article_read_history` | 쉼표로 구분. 권한을 준 테이블만 적습니다. `continue_reading_*`, `league_*`, `member_league`는 아직 권한이 없어 운영에 넣지 않았습니다 |
+| `TABLES` | `article_read_history` | 쉼표로 구분. 권한을 준 테이블만 적습니다. `continue_reading_*`, `league_*`, `member_league`, `newsletter_ranking`은 아직 권한이 없어 운영에 넣지 않았습니다 |
 | `CHUNK_SIZE` | 2000 | 한 번의 SELECT로 읽는 행 수. `article`은 행이 커서 코드에서 500으로 고정 |
 | `OVERLAP_ROWS` | 1000 | 다시 읽는 id 폭 |
 | `SLEEP_SECONDS` | 0.2 | 묶음 사이에 쉬는 시간. `article`은 0.3으로 고정 |
@@ -137,13 +138,23 @@ aws lambda invoke --function-name bombom-analytics-batch-dev --cli-read-timeout 
 
 | 파일 | 뷰 | 상태 |
 |---|---|---|
-| `sql/mart/ranking_effect.sql` | `mart.ranking_effect_*` (기준표, 주별, 날짜별, 같은 회원, 습관별, 요약) | 운영 mart에 있음 |
-| `sql/mart/ranking_usage_daily.sql` | `mart.ranking_usage_daily`, `mart.ranking_usage_click_daily` (GA4) | 운영 mart에 있음 |
-| `sql/mart/ranking_chart.sql` | `mart.ranking_chart_summary`, `ranking_chart_weekly`, `ranking_chart_usage_daily` (Looker Studio 페이지용, 위 두 파일의 뷰를 읽음) | 운영 mart에 있음 |
+| `sql/mart/ranking_effect.sql` | `mart.ranking_effect_*` (기준표, 주별, 날짜별, 같은 회원, 같은 회원의 평소 감소, 습관별, 요약) | 운영 mart에 옛 기준(도입 전 4주)으로 있음. 이 파일로 교체해야 함 |
+| `sql/mart/ranking_usage_daily.sql` | `mart.ranking_usage_daily`, `mart.ranking_usage_click_daily` (GA4) | 운영 mart에 있음. 사람 수 칸과 오로라 합치기는 이 파일로 교체해야 반영됨 |
+| `sql/mart/ranking_chart.sql` | `mart.ranking_chart_summary`, `ranking_chart_weekly`, `ranking_chart_usage_daily` (Looker Studio 페이지용, 위 두 파일의 뷰를 읽음) | 운영 mart에 있음. 위 두 파일을 실행한 뒤 이 파일로 교체해야 함 |
 | `sql/mart/league.sql` | `mart.league_weekly`, `league_retention`, `league_cohort_retention`, `league_demotion_push` | 리그 테이블이 core에 들어온 뒤 실행 |
 
-- 기간은 `mart.ranking_effect_period` 한 곳에서 정합니다: 도입 전 2026-11-23~12-20, 도입 주 12-21~12-27, 도입 후 12-28~. 다른 뷰에는 날짜를 적지 않습니다. 배포일(12-26) 방문 비율을 비우는 `ranking_chart_usage_daily`만 예외입니다.
+- 기간은 `mart.ranking_effect_period` 한 곳에서 정합니다: 도입 전 2026-11-23~12-13(3주), 예고 주 12-14~12-20, 도입 주 12-21~12-27, 도입 후 12-28~. 다른 뷰에는 날짜를 적지 않습니다. 배포일(12-26) 방문 비율을 비우는 `ranking_chart_usage_daily`만 예외입니다.
+- 예고 주는 랭킹 예고 화면이 떠 있던 주라 도입 전후 평균 어디에도 넣지 않습니다.
+- 같은 회원의 읽은 회원 수는 랭킹이 없어도 줄어듭니다. 전후 변화율은 0이 아니라 `mart.ranking_effect_same_trend`의 평소 감소(랭킹이 없던 때 같은 방식으로 묶은 회원의 같은 주차)와 견줍니다.
+- 클릭 수는 한 사람에게 몰릴 수 있어 `*_click_people`(사람 수), `tier_clicks_top_person`(한 사람의 최대 클릭 수)과 함께 봅니다. 팀 계정은 구분할 수 없어 빼지 않았습니다.
+- 리그 단계 `VIBRANIUM`은 `AURORA`(오로라)의 옛 이름이라 뷰에서 `AURORA`로 합칩니다. core에는 원본 값이 그대로 있습니다.
 - 칸 설명과 읽을 때 주의할 점은 각 SQL 파일의 주석에 있습니다.
+
+## 뉴스레터 순위 이력
+
+- `sql/mart/newsletter_app_ranking.sql`의 `mart.newsletter_app_ranking_daily`는 앱 랭킹 탭의 순위(구독자순, 읽은 비율순)와 앞 날짜 대비 변동을 날짜별로 보여 줍니다. `newsletter_ranking`이 core에 들어온 뒤 실행합니다.
+- 이름이 비슷한 `mart.newsletter_ranking`은 구독자 × 읽은 비율로 만든 분석용 순위이고 이것과 무관합니다.
+- 운영 DB에는 최근 이틀치만 있어서 배치가 이틀 연속 실패하면 하루가 빠지고, 빠진 날은 되살릴 수 없습니다.
 
 ## 아직 정하지 않았거나 확인하지 않은 것
 

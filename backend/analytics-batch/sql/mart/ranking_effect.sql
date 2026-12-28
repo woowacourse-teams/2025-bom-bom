@@ -7,6 +7,7 @@
 --   mart.ranking_effect_weekly        한 줄 = 한 주. 전체 회원
 --   mart.ranking_effect_daily         한 줄 = 하루. 전체 회원
 --   mart.ranking_effect_same_members  한 줄 = 한 주. 2026-11-23 전에 가입한 같은 회원만
+--   mart.ranking_effect_same_trend    한 줄 = 한 주. 같은 회원의 감소를 랭킹이 없던 때의 감소와 견준다
 --   mart.ranking_effect_segment       한 줄 = 한 주 × 도입 전 읽기 습관
 --   mart.ranking_effect_summary       한 줄 = 비교 대상 × 지표. 도입 전후 주평균
 --
@@ -22,7 +23,8 @@
 
 -- ---------------------------------------------------------------------------
 -- 날짜 기준표. 기준일을 바꿀 때는 params만 고친다.
---   period         참고(~11/22) / 도입 전(11/23~12/20) / 도입 주(12/21~12/27) / 도입 후(12/28~)
+--   period         참고(~11/22) / 도입 전(11/23~12/13) / 예고 주(12/14~12/20) / 도입 주(12/21~12/27) / 도입 후(12/28~)
+--                  예고 화면이 떠 있던 주는 도입 전에도 도입 후에도 넣지 않는다. 도입 전 시작과 끝은 월요일과 일요일이어야 한다
 --   ranking_stage  그날 끝 기준 랭킹 화면 상태: 공개 전 / 예고(12/14~) / 운영(12/26 23:22~)
 --   week_has_holiday, week_weekday_holidays  그 주에 공휴일이 있는지, 월~금 공휴일이 며칠인지
 --   is_loaded, week_is_completed             그날/그 주 일요일까지 읽음 이력이 적재됐는지
@@ -32,9 +34,10 @@ WITH params AS (
   SELECT
     DATE '2026-09-07' AS first_week_start,
     DATE '2026-11-23' AS before_start_date,  -- 가입 추천이 같은 날 들어가 그 이전은 섞지 않는다
-    DATE '2026-12-20' AS before_end_date,
+    DATE '2026-12-13' AS before_end_date,    -- 예고 화면이 열리기 전날
     DATE '2026-12-28' AS after_start_date,
     DATE '2026-12-14' AS preview_start_date,
+    DATE '2026-12-21' AS launch_week_start_date,
     DATETIME '2026-12-26 23:22:00' AS launched_at
 ),
 -- 2026년은 운영 DB의 holiday 테이블(V33.3.2)과 같다. 2027년은 그 테이블에 아직 없어 직접 적었다. 4월부터는 추가해야 한다.
@@ -73,12 +76,14 @@ SELECT
   CASE
     WHEN d.stat_date < p.before_start_date THEN 1
     WHEN d.stat_date <= p.before_end_date THEN 2
-    WHEN d.stat_date < p.after_start_date THEN 3
-    ELSE 4
+    WHEN d.stat_date < p.launch_week_start_date THEN 3
+    WHEN d.stat_date < p.after_start_date THEN 4
+    ELSE 5
   END AS period_order,
   CASE
     WHEN d.stat_date < p.before_start_date THEN '참고'
     WHEN d.stat_date <= p.before_end_date THEN '도입 전'
+    WHEN d.stat_date < p.launch_week_start_date THEN '예고 주'
     WHEN d.stat_date < p.after_start_date THEN '도입 주'
     ELSE '도입 후'
   END AS period,
@@ -98,6 +103,7 @@ SELECT
   p.before_end_date,
   p.after_start_date,
   p.preview_start_date,
+  p.launch_week_start_date,
   p.launched_at
 FROM days d
 CROSS JOIN params p
@@ -107,13 +113,18 @@ LEFT JOIN holidays h ON h.holiday_date = d.stat_date;
 -- ---------------------------------------------------------------------------
 -- 회원 기준표 (재료).
 --   is_same_member    도입 전 기간이 시작되기 전에 가입했고 그때까지 탈퇴하지 않은 회원. 뒤에 탈퇴해도 남긴다
---   before_read_days  도입 전 4주 동안 읽은 날 수(0~28)
---   segment           그 값으로 나눈 습관. 한 번 정해지면 바뀌지 않는다
+--   before_read_days  도입 전 3주 동안 읽은 날 수(0~21)
+--   segment           그 값을 주당 읽은 날 수로 바꿔 나눈 습관(1일 미만, 1~3일 미만, 3일 이상). 한 번 정해지면 바뀌지 않는다.
+--                     경계를 주 수에 곱해 구하므로 도입 전 길이가 바뀌어도 주당 뜻은 같다(3주면 3일과 9일)
 -- 탈퇴 기록은 운영 DB에서 일정 기간 뒤 지워지므로 raw의 지난 전체본까지 본다.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `bombom-analytics.mart.ranking_effect_member` AS
 WITH base AS (
-  SELECT before_start_date, before_end_date
+  SELECT
+    before_start_date,
+    before_end_date,
+    launch_week_start_date,
+    DIV(DATE_DIFF(before_end_date, before_start_date, DAY) + 1, 7) AS before_weeks
   FROM `bombom-analytics.mart.ranking_effect_period`
   LIMIT 1
 ),
@@ -143,7 +154,9 @@ flagged AS (
     m.signup_date < b.before_start_date
       AND (m.withdrawn_date IS NULL OR m.withdrawn_date >= b.before_start_date) AS is_same_member,
     m.signup_date BETWEEN b.before_start_date AND b.before_end_date AS joined_in_before,
-    m.signup_date > b.before_end_date AS joined_after_before,
+    m.signup_date > b.before_end_date AND m.signup_date < b.launch_week_start_date AS joined_in_preview,
+    m.signup_date >= b.launch_week_start_date AS joined_after_preview,
+    b.before_weeks,
     IFNULL(r.before_read_days, 0) AS before_read_days
   FROM members m
   CROSS JOIN base b
@@ -157,20 +170,22 @@ SELECT
   before_read_days,
   CASE
     WHEN joined_in_before THEN 5
-    WHEN joined_after_before THEN 6
+    WHEN joined_in_preview THEN 6
+    WHEN joined_after_preview THEN 7
     WHEN NOT is_same_member THEN NULL
     WHEN before_read_days = 0 THEN 1
-    WHEN before_read_days < 4 THEN 2
-    WHEN before_read_days < 12 THEN 3
+    WHEN before_read_days < 1 * before_weeks THEN 2
+    WHEN before_read_days < 3 * before_weeks THEN 3
     ELSE 4
   END AS segment_order,
   CASE
-    WHEN joined_in_before THEN '도입 전 4주에 가입'
-    WHEN joined_after_before THEN '도입 주부터 가입'
+    WHEN joined_in_before THEN '도입 전 3주에 가입'
+    WHEN joined_in_preview THEN '예고 주에 가입'
+    WHEN joined_after_preview THEN '도입 주부터 가입'
     WHEN NOT is_same_member THEN NULL
     WHEN before_read_days = 0 THEN '안 읽음'
-    WHEN before_read_days < 4 THEN '가끔 (주 1일 미만)'
-    WHEN before_read_days < 12 THEN '주 1~3일 미만'
+    WHEN before_read_days < 1 * before_weeks THEN '가끔 (주 1일 미만)'
+    WHEN before_read_days < 3 * before_weeks THEN '주 1~3일 미만'
     ELSE '주 3일 이상'
   END AS segment
 FROM flagged;
@@ -350,8 +365,8 @@ WHERE p.is_loaded;
 --   members       비교 집단 중 그 주까지 가입한 회원 수. 도입 전부터는 고정이고, 참고 기간에는 아직 가입 전인 회원이 빠진다
 --   read_rate     read_members / members
 --   *_member_rate 비교 집단 전체를 분모로 한 비율. 읽은 회원만 분모로 한 비율은 읽는 사람이 줄면 오히려 오를 수 있다
--- 새 회원이 들어오지 않으므로 리그가 없어도 시간이 갈수록 준다. 한 달 앞(10/26~11/22 → 11/23~12/20)으로 옮겨 재도 줄었다.
--- 도입 후 변화율은 0이 아니라 이 자연 감소와 견준다.
+-- 새 회원이 들어오지 않으므로 리그가 없어도 시간이 갈수록 준다. 랭킹 공개 전에도 줄고 있었다.
+-- 도입 후 변화는 0이 아니라 아래 ranking_effect_same_trend의 평소 감소와 견준다.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `bombom-analytics.mart.ranking_effect_same_members` AS
 WITH weeks AS (
@@ -421,13 +436,107 @@ LEFT JOIN agg a USING (week_start)
 LEFT JOIN weeks n ON n.week_start = DATE_ADD(w.week_start, INTERVAL 7 DAY);
 
 -- ---------------------------------------------------------------------------
+-- 같은 회원의 감소가 평소와 다른지 본다. 도입 전부터 끝난 주만 나온다.
+-- 방법: 랭킹이 없던 때에도 같은 방식(기준 월요일 전에 가입한 회원, 첫 3주 평균 = 100)으로 묶음을 만들어
+--       같은 주차에 몇이 남았는지 견준다. 기준 월요일은 2026-09-07부터 한 주씩 옮긴다.
+--   weeks_since_start      도입 전 시작 주 = 0
+--   prev_week_change_rate  읽은 회원 수의 전주 대비 변화율(%)
+--   read_index             읽은 회원 수 / 도입 전 주평균 × 100
+--   usual_index            앞선 묶음들의 같은 주차 평균. 예고 화면이 열리기 전 주만 쓴다. _min, _max는 묶음별 최소와 최대
+--   usual_groups           평균에 들어간 묶음 수. 주차가 갈수록 줄고 0이 되면 usual_* 칸은 NULL이다
+--   usual_read_members     평소처럼 줄었다면 나왔을 읽은 회원 수 = 도입 전 주평균 × usual_index / 100
+--   index_gap              read_index - usual_index. 음수면 평소보다 더 줄었다
+-- 읽는 법: 도입 후의 index_gap을 0이 아니라 공개 전인 예고 주의 값과 견준다. 예고 주에 이미 벌어진 격차는 랭킹 탓이 아니다.
+--         도입 주는 일요일 하루만 공개된 주라 거의 공개 전 값이다.
+-- 도입 전 3주로 그은 직선을 늘려 쓰지 않는 이유: 과거 묶음에 대 보니 3점으로 정한 기울기가 크게 흔들려 몇 주만 지나도 빗나갔다.
+-- 한계: 앞선 묶음끼리 회원과 달력이 많이 겹쳐 서로 독립이 아니다. 연말처럼 과거 묶음에 없던 계절 변화는 걸러 내지 못한다.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE VIEW `bombom-analytics.mart.ranking_effect_same_trend` AS
+WITH base AS (
+  SELECT
+    before_start_date,
+    preview_start_date,
+    DIV(DATE_DIFF(before_end_date, before_start_date, DAY) + 1, 7) AS before_weeks
+  FROM `bombom-analytics.mart.ranking_effect_period`
+  LIMIT 1
+),
+weeks AS (
+  SELECT DISTINCT week_start, week_end, period_order, period, week_has_holiday
+  FROM `bombom-analytics.mart.ranking_effect_period`
+  WHERE week_is_completed
+),
+-- 기준 월요일마다 한 묶음. 마지막 묶음(before_start_date)이 도입 전후를 비교하는 같은 회원이다
+group_week AS (
+  SELECT
+    g.week_start AS group_start,
+    w.week_start,
+    DIV(DATE_DIFF(w.week_start, g.week_start, DAY), 7) AS weeks_since_start,
+    COUNT(*) AS read_members
+  FROM weeks g
+  JOIN base b ON g.week_start <= b.before_start_date
+  JOIN `bombom-analytics.mart.ranking_effect_member` m
+    ON m.signup_date < g.week_start AND (m.withdrawn_date IS NULL OR m.withdrawn_date >= g.week_start)
+  JOIN `bombom-analytics.mart.ranking_effect_member_week` mw ON mw.member_id = m.member_id
+  JOIN weeks w ON w.week_start = mw.week_start AND w.week_start >= g.week_start
+  GROUP BY 1, 2, 3
+),
+group_base AS (
+  SELECT g.group_start, SUM(g.read_members) / ANY_VALUE(b.before_weeks) AS base_read_members
+  FROM group_week g
+  JOIN base b ON g.weeks_since_start < b.before_weeks
+  GROUP BY 1
+),
+indexed AS (
+  SELECT g.*, a.base_read_members, 100 * SAFE_DIVIDE(g.read_members, a.base_read_members) AS read_index
+  FROM group_week g
+  JOIN group_base a USING (group_start)
+),
+usual AS (
+  SELECT
+    i.weeks_since_start,
+    AVG(i.read_index) AS usual_index,
+    MIN(i.read_index) AS usual_index_min,
+    MAX(i.read_index) AS usual_index_max,
+    COUNT(*) AS usual_groups
+  FROM indexed i
+  CROSS JOIN base b
+  WHERE i.group_start < b.before_start_date
+    AND i.week_start < b.preview_start_date
+    -- 첫 3주가 모두 예고 전이어야 기준값이 섞이지 않는다
+    AND DATE_ADD(i.group_start, INTERVAL 7 * b.before_weeks DAY) <= b.preview_start_date
+  GROUP BY 1
+)
+SELECT
+  i.week_start,
+  w.week_end,
+  w.period_order,
+  w.period,
+  w.week_has_holiday,
+  i.weeks_since_start,
+  i.read_members,
+  ROUND(100 * SAFE_DIVIDE(
+    i.read_members - LAG(i.read_members) OVER (ORDER BY i.week_start),
+    LAG(i.read_members) OVER (ORDER BY i.week_start)), 1) AS prev_week_change_rate,
+  ROUND(i.read_index, 1) AS read_index,
+  ROUND(u.usual_index, 1) AS usual_index,
+  ROUND(u.usual_index_min, 1) AS usual_index_min,
+  ROUND(u.usual_index_max, 1) AS usual_index_max,
+  IFNULL(u.usual_groups, 0) AS usual_groups,
+  ROUND(i.base_read_members * u.usual_index / 100, 1) AS usual_read_members,
+  ROUND(i.read_index - u.usual_index, 1) AS index_gap
+FROM indexed i
+JOIN base b ON i.group_start = b.before_start_date
+JOIN weeks w ON w.week_start = i.week_start
+LEFT JOIN usual u USING (weeks_since_start);
+
+-- ---------------------------------------------------------------------------
 -- 도입 전 읽기 습관별 주별 활동. 누가 바뀌었는지 본다.
---   segment   1 안 읽음(0일) / 2 가끔(4주에 1~3일) / 3 주 1~3일 미만(4~11일) / 4 주 3일 이상(12일 이상)
---             5 도입 전 4주에 가입 / 6 도입 주부터 가입 (4주를 다 관찰하지 못해 따로 둔다)
+--   segment   1 안 읽음(0일) / 2 가끔(3주에 1~2일) / 3 주 1~3일 미만(3~8일) / 4 주 3일 이상(9일 이상)
+--             5 도입 전 3주에 가입 / 6 예고 주에 가입 / 7 도입 주부터 가입 (3주를 다 관찰하지 못해 따로 둔다)
 --   members   그 주까지 가입한 회원 수. 1~4는 도입 전부터 고정이다
 --   비율과 1인당 값의 분모는 읽은 회원이 아니라 members다(read_days_per_reader_avg만 읽은 회원)
 -- 읽는 법: 도입 전 숫자로 나눴으므로 리그가 없어도 "주 3일 이상"은 내려가고 "안 읽음"은 올라간다(평균으로의 회귀).
---         리그가 없던 한 달 앞 기간으로 같은 분류를 해도 다음 4주에 같은 방향으로 움직였다.
+--         리그가 없던 11/2~11/22로 같은 분류를 해도 다음 3주에 같은 방향으로 움직였다.
 --         도입 전후 차이를 그대로 효과로 읽지 말고 구간 사이 차이와 도입 후 주끼리의 흐름으로 본다.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `bombom-analytics.mart.ranking_effect_segment` AS
@@ -485,8 +594,10 @@ LEFT JOIN agg a USING (week_start, segment_order);
 --   before_avg, after_avg 도입 전·후 주평균. 비율은 % 단위(0~100)
 --   change_rate           (after - before) / before × 100. 단위가 %인 지표는 change_diff(%p 차이)로 읽는 편이 낫다
 --   before_weeks, after_weeks  평균에 들어간 끝난 주 수
---   after_avg_no_holiday, after_weeks_no_holiday  공휴일이 있는 주를 뺀 도입 후 값. 도입 전 4주에는 공휴일이 없다
--- "다음 주에도 읽은 비율"은 두 주가 모두 같은 기간일 때만 쓴다. 12/14 주는 다음 주가 도입 주라 빠져 도입 전이 3주다.
+--   after_avg_no_holiday, after_weeks_no_holiday  공휴일이 있는 주를 뺀 도입 후 값. 도입 전 3주에는 공휴일이 없다
+--   usual_after_avg, usual_change_rate  같은 회원의 읽은 회원 수에만 있다. 랭킹이 없던 때처럼 줄었다면 나왔을 도입 후 주평균과 변화율.
+--                         change_rate는 0이 아니라 이 값과 견준다. 주별 흐름은 ranking_effect_same_trend로 본다
+-- "다음 주에도 읽은 비율"은 두 주가 모두 같은 기간일 때만 쓴다. 12/7 주는 다음 주가 예고 주라 빠져 도입 전이 2주다.
 -- 도입 후 끝난 주가 없으면 도입 후와 변화 칸은 NULL이다.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE VIEW `bombom-analytics.mart.ranking_effect_summary` AS
@@ -545,6 +656,12 @@ agg AS (
     COUNTIF(period = '도입 후' AND NOT week_has_holiday AND value IS NOT NULL) AS after_weeks_no_holiday
   FROM long
   GROUP BY 1, 2, 3, 4, 5
+),
+-- 견줄 묶음이 없는 주가 하나라도 끼면 도입 후 평균과 대상 주가 달라지므로 비운다
+usual AS (
+  SELECT IF(COUNTIF(usual_read_members IS NULL) = 0, AVG(usual_read_members), NULL) AS usual_after_avg
+  FROM `bombom-analytics.mart.ranking_effect_same_trend`
+  WHERE period = '도입 후'
 )
 SELECT
   scope_order,
@@ -559,5 +676,8 @@ SELECT
   before_weeks,
   after_weeks,
   ROUND(after_avg_no_holiday, 2) AS after_avg_no_holiday,
-  after_weeks_no_holiday
-FROM agg;
+  after_weeks_no_holiday,
+  ROUND(u.usual_after_avg, 2) AS usual_after_avg,
+  ROUND(100 * SAFE_DIVIDE(u.usual_after_avg - before_avg, before_avg), 1) AS usual_change_rate
+FROM agg
+LEFT JOIN usual u ON agg.scope = '같은 회원' AND agg.metric = '읽은 회원 수';

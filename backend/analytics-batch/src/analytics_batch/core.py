@@ -343,6 +343,26 @@ LEAGUE_DEMOTION_NOTIFICATION = TableSpec(
     mode=SNAPSHOT,
 )
 
+# 앱 랭킹 탭의 뉴스레터 순위(mart.newsletter_app_ranking_daily). 회원 정보가 없는 집계 결과다.
+# 서버가 새벽 4시 20분에 하루치를 추가하면서 바로 앞 날짜만 남기고 지운다. 전체 교체로 옮기면 core에서도
+# 옛 날짜가 사라지므로 증분으로 옮긴다. 증분은 core에서 행을 지우지 않는다.
+# 원본에 이틀치만 있으므로 배치가 이틀 연속 실패하면 그 사이 하루가 빠진다.
+# 순위만 있고 순위를 매긴 값(구독자 수, 읽은 비율)은 원본에도 없다.
+NEWSLETTER_RANKING = TableSpec(
+    name="newsletter_ranking",
+    key="id",
+    columns=(
+        Column("id", "INT64"),
+        Column("ranked_date", "DATE"),
+        Column("sort_type", "STRING"),
+        Column("age_group", "STRING"),
+        Column("newsletter_id", "INT64"),
+        Column("rank_order", "INT64"),
+        Column("created_at", "DATETIME"),
+    ),
+    cluster_columns=("ranked_date",),
+)
+
 TABLES = {
     spec.name: spec
     for spec in (
@@ -363,6 +383,7 @@ TABLES = {
         LEAGUE_MEMBER,
         MEMBER_LEAGUE,
         LEAGUE_DEMOTION_NOTIFICATION,
+        NEWSLETTER_RANKING,
     )
 }
 

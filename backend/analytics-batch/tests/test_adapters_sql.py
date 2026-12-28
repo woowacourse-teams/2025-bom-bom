@@ -54,6 +54,26 @@ def test_league_tables_are_replaced_as_a_whole():
     assert "daily_read_counts" in sql and "result_checked_at" in sql
 
 
+def test_newsletter_ranking_is_merged_so_core_keeps_dates_the_source_deletes():
+    ddl = sink().core_ddl(core.NEWSLETTER_RANKING)
+    merge = sink().merge_sql(core.NEWSLETTER_RANKING)
+
+    assert core.TABLES["newsletter_ranking"].mode == core.INCREMENTAL
+    assert "ranked_date DATE" in ddl and ddl.endswith(")\nCLUSTER BY ranked_date")
+    assert "ON t.id = s.id" in merge
+    assert "DELETE" not in merge and "NOT MATCHED BY SOURCE" not in merge
+
+
+def test_league_views_merge_the_old_aurora_name():
+    mart = Path(__file__).parents[1] / "sql" / "mart"
+    league = (mart / "league.sql").read_text()
+    usage = (mart / "ranking_usage_daily.sql").read_text()
+
+    assert "IF(g.tier = 'VIBRANIUM', 'AURORA', g.tier) AS tier" in league
+    assert "STRUCT(7, 'AURORA', '오로라')" in league and "비브라늄" not in league
+    assert "c.label = 'VIBRANIUM', 'AURORA', c.label) AS label" in usage
+
+
 def test_pending_grants_cover_exactly_the_columns_the_batch_reads():
     path = Path(__file__).parents[1] / "sql" / "grants" / "analytics_ro_pending_grants.sql"
     grants = {
@@ -68,6 +88,7 @@ def test_pending_grants_cover_exactly_the_columns_the_batch_reads():
         "continue_reading_daily_result",
         "continue_reading_shield_history",
         "continue_reading_realtime",
+        "newsletter_ranking",
     }
     for table, columns in grants.items():
         assert columns == core.TABLES[table].column_names, table

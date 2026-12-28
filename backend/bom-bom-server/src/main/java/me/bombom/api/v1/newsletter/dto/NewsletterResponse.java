@@ -36,6 +36,7 @@ public record NewsletterResponse(
         @NotNull
         NewsletterSource source,
 
+        @NotNull
         String publicationCountry,
 
         @Schema(requiredMode = RequiredMode.REQUIRED)

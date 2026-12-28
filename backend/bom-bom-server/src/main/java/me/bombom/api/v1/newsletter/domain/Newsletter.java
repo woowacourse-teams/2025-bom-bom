@@ -58,7 +58,7 @@ public class Newsletter extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private NewsletterSource source = NewsletterSource.EXTERNAL;
 
-    @Column(length = 2)
+    @Column(nullable = false, length = 2)
     private String publicationCountry;
 
     @Builder
@@ -85,6 +85,6 @@ public class Newsletter extends BaseEntity {
         this.status = status != null ? status : NewsletterPublicationStatus.ACTIVE;
         this.suspendedAt = suspendedAt;
         this.source = source != null ? source : NewsletterSource.EXTERNAL;
-        this.publicationCountry = publicationCountry;
+        this.publicationCountry = publicationCountry == null ? "KR" : publicationCountry;
     }
 }

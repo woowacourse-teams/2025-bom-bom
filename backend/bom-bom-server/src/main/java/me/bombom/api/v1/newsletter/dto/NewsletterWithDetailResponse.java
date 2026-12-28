@@ -31,6 +31,7 @@ public record NewsletterWithDetailResponse(
         @NotNull
         NewsletterSource source,
 
+        @NotNull
         String publicationCountry,
 
         @NotNull

@@ -158,13 +158,13 @@ class NewsletterControllerTest {
     void 한국_발행_뉴스레터를_영어로_조회한다() {
         var result = requestNewsletters(Map.of("language", "en", "publicationCountry", "KR"), false);
 
-        assertThat(newsletters(result)).extracting(n -> n.get("newsletterId")).containsExactly(1);
+        assertThat(newsletters(result)).extracting(n -> n.get("newsletterId")).containsExactlyInAnyOrder(1, 4);
         assertThat(newsletters(result)).extracting(n -> n.get("publicationCountry")).containsOnly("KR");
         assertThat(newsletters(result)).extracting(n -> n.get("name")).contains("News Pick");
     }
 
     @ParameterizedTest
-    @CsvSource({"KR, 1", "US, 3", "GB, 2"})
+    @CsvSource({"US, 3", "GB, 2"})
     void 지정한_국가에서_발행한_뉴스레터만_조회한다(String country, int newsletterId) {
         var result = requestNewsletters(Map.of("publicationCountry", country), false);
 
@@ -181,10 +181,15 @@ class NewsletterControllerTest {
     }
 
     @Test
-    void 발행_국가를_생략하면_국가_미등록_항목도_조회하고_상세에서도_발행_국가를_확인할_수_있다() {
+    void 발행_국가_필터를_생략하면_모든_국가의_뉴스레터를_조회한다() {
         assertThat(newsletters(requestNewsletters(Map.of(), false)))
                 .extracting(n -> n.get("publicationCountry"))
-                .containsExactlyInAnyOrder("KR", "GB", "US", null);
+                .containsExactlyInAnyOrder("KR", "GB", "US", "KR");
+    }
+
+    @Test
+    void 발행_국가를_지정하지_않고_등록한_뉴스레터의_기본값은_한국이다() {
+        assertThat(requestNewsletterDetail(4, false)).containsEntry("publicationCountry", "KR");
         assertThat(requestNewsletterDetail(2, false)).containsEntry("publicationCountry", "GB");
     }
 

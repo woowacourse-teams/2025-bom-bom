@@ -38,7 +38,7 @@ public interface NewsletterControllerApi {
                     - categories: 조회 조건에 부합하는 뉴스레터가 존재하는 카테고리 목록
                     - newsletters: 필터링된 뉴스레터 목록
                     - language는 이름과 설명의 표시 언어이며 발행 국가를 제한하지 않습니다.
-                    - publicationCountry를 생략하면 발행 국가가 등록되지 않은 뉴스레터도 포함합니다.
+                    - publicationCountry를 생략하면 모든 발행 국가의 뉴스레터를 조회합니다.
                     - categoryId는 뉴스레터 목록에만 적용합니다.
                     - includeSuspended=false: 발행중(ACTIVE) 뉴스레터만 반환합니다.
                     - includeSuspended=true: 발행중(ACTIVE) 및 6개월 이내 휴재(SUSPENDED) 뉴스레터를 포함합니다.

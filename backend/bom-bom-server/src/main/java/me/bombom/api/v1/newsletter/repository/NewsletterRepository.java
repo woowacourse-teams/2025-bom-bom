@@ -21,6 +21,7 @@ public interface NewsletterRepository extends JpaRepository<Newsletter, Long>, C
             c.name, ct.name,
             n.status,
             n.source,
+            n.publicationCountry,
             d.mainPageUrl,
             d.subscribeUrl,
             d.issueCycle,

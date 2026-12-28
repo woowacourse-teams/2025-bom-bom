@@ -36,6 +36,9 @@ public record NewsletterResponse(
         @NotNull
         NewsletterSource source,
 
+        @NotNull
+        String publicationCountry,
+
         @Schema(requiredMode = RequiredMode.REQUIRED)
         boolean isSubscribed
 ) {
@@ -52,12 +55,13 @@ public record NewsletterResponse(
             String translatedCategory,
             NewsletterPublicationStatus status,
             NewsletterSource source,
+            String publicationCountry,
             boolean isSubscribed
     ) {
         this(
                 newsletterId, name, imageUrl, description, subscribeUrl, categoryId,
                 CategoryTranslation.displayName(originalCategory, translatedCategory),
-                status, source, isSubscribed
+                status, source, publicationCountry, isSubscribed
         );
     }
 }

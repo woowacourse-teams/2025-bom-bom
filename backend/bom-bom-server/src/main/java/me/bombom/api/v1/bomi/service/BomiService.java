@@ -26,7 +26,6 @@ import me.bombom.api.v1.bomi.repository.BomiItemRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.common.exception.CServerErrorException;
 import me.bombom.api.v1.member.domain.Member;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,7 +53,7 @@ public class BomiService {
      * 비공개 아이템은 비공개로 바꿀 때 입고 있던 회원을 모두 갈아입히므로, 회원 봄이를 그리는 데에도 필요 없다.
      */
     public List<BomiItemResponse> getItems() {
-        List<BomiItem> items = bomiItemRepository.findAllByIsVisibleTrue(Sort.by("displayOrder", "id"));
+        List<BomiItem> items = bomiItemRepository.findAllByIsVisibleTrueOrderByDisplayOrderAscIdAsc();
         Map<Long, List<BomiItemImage>> imagesByItemId = bomiItemImageRepository.findAll().stream()
                 .sorted(IMAGE_ORDER)
                 .collect(Collectors.groupingBy(BomiItemImage::getItemId));

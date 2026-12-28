@@ -13,6 +13,7 @@
 --   * 2주 연속 하나도 읽지 않으면 리그에서 빠진다. 다시 읽으면 새싹으로 들어온다.
 --   * 첫 주(2026-12-21)는 12/27에 열면서 최근 4주에 읽은 회원을 단계에 나눠 넣고 그 주 읽기를 소급했다.
 --     화면은 12/26 23:22부터 보였으므로 첫 주 결과는 리그를 보고 읽은 결과가 아니다.
+--   * 단계 VIBRANIUM은 AURORA(오로라)의 옛 이름이다. 서버 LeagueTier가 둘을 같은 단계로 읽으므로 여기서도 AURORA로 합친다.
 --
 -- 한계
 --   * 탈퇴하면 league_member 행이 지워진다. 지난 주의 참가자 수가 나중에 조금 줄고 유지율은 조금 높게 나온다.
@@ -37,7 +38,7 @@ participants AS (
     w.start_date AS week_start,
     w.settled_at,
     g.id AS group_id,
-    g.tier,
+    IF(g.tier = 'VIBRANIUM', 'AURORA', g.tier) AS tier,
     m.score,
     m.read_count,
     LENGTH(REPLACE(m.daily_read_counts, '0', '')) AS read_days,
@@ -98,7 +99,7 @@ JOIN UNNEST([
   STRUCT(4, 'PLATINUM', '플래티넘'),
   STRUCT(5, 'EMERALD', '에메랄드'),
   STRUCT(6, 'RUBY', '루비'),
-  STRUCT(7, 'VIBRANIUM', '비브라늄'),
+  STRUCT(7, 'AURORA', '오로라'),
   STRUCT(8, 'DIAMOND', '다이아몬드')
 ]) AS t ON t.tier = a.tier
 LEFT JOIN effect_weeks e USING (week_start);

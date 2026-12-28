@@ -38,6 +38,20 @@ class BomiSeedTest {
     }
 
     @Test
+    void 같은_슬롯_안에서_표시_순서가_겹치지_않는다() {
+        Map<BomiSlot, List<Integer>> ordersBySlot = bomiItemRepository.findAll().stream()
+                .collect(Collectors.groupingBy(BomiItem::getSlot,
+                        Collectors.mapping(BomiItem::getDisplayOrder, Collectors.toList())));
+
+        assertThat(ordersBySlot.values()).allSatisfy(orders -> assertThat(orders).doesNotHaveDuplicates());
+    }
+
+    @Test
+    void seed_아이템은_모두_공개돼_있다() {
+        assertThat(bomiItemRepository.findAll()).allMatch(BomiItem::isVisible);
+    }
+
+    @Test
     void 맨몸_기본_아이템이_정확히_하나다() {
         List<BomiItem> bodies = bomiItemRepository.findAll().stream()
                 .filter(item -> item.getSlot() == BomiSlot.BODY && item.isDefault())

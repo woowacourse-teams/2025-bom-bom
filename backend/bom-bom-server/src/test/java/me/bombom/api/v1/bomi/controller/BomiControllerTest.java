@@ -37,14 +37,14 @@ class BomiControllerTest {
 
         assertSoftly(softly -> {
             softly.assertThat(response.getList("id", Long.class)).hasSize(20);
-            softly.assertThat(response.getString("[4].name")).isEqualTo("기본 연두 스웨터");
-            softly.assertThat(response.getString("[4].slot")).isEqualTo("TOP");
-            softly.assertThat(response.getBoolean("[4].isBasic")).isTrue();
-            softly.assertThat(response.getBoolean("[4].isDefault")).isTrue();
-            softly.assertThat(response.getString("[4].images[0].pose")).isEqualTo("STANDING");
-            softly.assertThat(response.getString("[4].images[0].role")).isEqualTo("BASE");
-            softly.assertThat(response.getInt("[4].images[0].zIndex")).isEqualTo(30);
-            softly.assertThat(response.getString("[4].images[0].imageUrl"))
+            softly.assertThat(response.getString("find { it.id == 5 }.name")).isEqualTo("기본 연두 스웨터");
+            softly.assertThat(response.getString("find { it.id == 5 }.slot")).isEqualTo("TOP");
+            softly.assertThat(response.getBoolean("find { it.id == 5 }.isBasic")).isTrue();
+            softly.assertThat(response.getBoolean("find { it.id == 5 }.isDefault")).isTrue();
+            softly.assertThat(response.getString("find { it.id == 5 }.images[0].pose")).isEqualTo("STANDING");
+            softly.assertThat(response.getString("find { it.id == 5 }.images[0].role")).isEqualTo("BASE");
+            softly.assertThat(response.getInt("find { it.id == 5 }.images[0].zIndex")).isEqualTo(30);
+            softly.assertThat(response.getString("find { it.id == 5 }.images[0].imageUrl"))
                     .isEqualTo("https://bombom-bomi.s3.ap-northeast-2.amazonaws.com/items/top-basic-sweater-v2.avif");
         });
     }

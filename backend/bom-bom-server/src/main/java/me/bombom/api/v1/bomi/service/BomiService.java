@@ -50,10 +50,11 @@ public class BomiService {
     private final Clock clock;
 
     /**
-     * 전체 아이템과 포즈별 이미지. 아이템과 이미지를 각각 한 번씩 읽어 메모리에서 묶는다.
+     * 공개 아이템과 포즈별 이미지를 표시 순서대로 돌려준다. 아이템과 이미지를 각각 한 번씩 읽어 메모리에서 묶는다.
+     * 비공개 아이템은 비공개로 바꿀 때 입고 있던 회원을 모두 갈아입히므로, 회원 봄이를 그리는 데에도 필요 없다.
      */
     public List<BomiItemResponse> getItems() {
-        List<BomiItem> items = bomiItemRepository.findAll(Sort.by("id"));
+        List<BomiItem> items = bomiItemRepository.findAllByIsVisibleTrue(Sort.by("displayOrder", "id"));
         Map<Long, List<BomiItemImage>> imagesByItemId = bomiItemImageRepository.findAll().stream()
                 .sorted(IMAGE_ORDER)
                 .collect(Collectors.groupingBy(BomiItemImage::getItemId));

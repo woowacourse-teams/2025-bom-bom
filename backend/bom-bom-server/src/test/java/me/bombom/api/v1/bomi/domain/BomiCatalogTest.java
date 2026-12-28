@@ -97,6 +97,25 @@ class BomiCatalogTest {
     }
 
     @Test
+    void 비공개_아이템을_착용하면_예외가_발생한다() {
+        List<BomiItem> items = new ArrayList<>(ITEMS);
+        items.add(BomiItem.builder()
+                .id(30L)
+                .name("숨긴 헤어")
+                .slot(BomiSlot.HAIR)
+                .isBasic(true)
+                .isDefault(false)
+                .isVisible(false)
+                .build());
+        BomiLook look = look(30L, null);
+
+        assertThatThrownBy(() -> new BomiCatalog(items).validate(MEMBER_ID, look, Set.of()))
+                .isInstanceOf(CIllegalArgumentException.class)
+                .extracting("errorDetail")
+                .isEqualTo(ErrorDetail.INVALID_INPUT_VALUE);
+    }
+
+    @Test
     void 없는_아이템을_착용하면_예외가_발생한다() {
         BomiLook look = look(1L, 999L);
 

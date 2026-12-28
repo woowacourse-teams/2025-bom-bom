@@ -68,14 +68,14 @@ class RecapServiceTest {
     @Test
     void 상위_네_분야를_제외한_글과_미분류_글을_기타로_한번만_합산한다() {
         givenReadCount(25);
-        given(reads.countReadsByCategory(1L, PERIOD.start().atStartOfDay(), PERIOD.endExclusive()))
+        given(reads.countReadsByCategory("ko", 1L, PERIOD.start().atStartOfDay(), PERIOD.endExclusive()))
                 .willReturn(List.of(
-                        new CategoryReadCount(1L, "경제", 6),
-                        new CategoryReadCount(2L, "기타", 5),
-                        new CategoryReadCount(3L, "사회", 4),
-                        new CategoryReadCount(4L, "문화", 3),
-                        new CategoryReadCount(5L, "IT", 2),
-                        new CategoryReadCount(6L, "여행", 1)
+                        new CategoryReadCount(1L, "경제", "경제", 6),
+                        new CategoryReadCount(2L, "기타", "기타", 5),
+                        new CategoryReadCount(3L, "사회", "사회", 4),
+                        new CategoryReadCount(4L, "문화", "문화", 3),
+                        new CategoryReadCount(5L, "IT", "IT", 2),
+                        new CategoryReadCount(6L, "여행", "여행", 1)
                 ));
 
         var reading = service.summarizeRecap(member, PERIOD, Language.KO).reading();

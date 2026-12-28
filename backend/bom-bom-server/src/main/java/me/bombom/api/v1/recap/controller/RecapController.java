@@ -49,7 +49,7 @@ public class RecapController {
     public ResponseEntity<RecapResponse> summarizeRecap(
             @LoginMember Member member,
             @Parameter(hidden = true) @ModelAttribute RecapRequest request,
-            @Parameter(description = "뉴스레터 이름 표시 언어 (ko, en)")
+            @Parameter(description = "뉴스레터와 카테고리 이름 표시 언어 (ko, en)")
             @RequestParam(defaultValue = "ko") String language
     ) {
         return privateResponse(service.summarizeRecap(

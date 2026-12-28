@@ -1,6 +1,7 @@
 package me.bombom.api.v1.newsletter.repository;
 
 import static me.bombom.api.v1.newsletter.domain.QCategory.category;
+import static me.bombom.api.v1.newsletter.domain.QCategoryTranslation.categoryTranslation;
 import static me.bombom.api.v1.newsletter.domain.QNewsletter.newsletter;
 import static me.bombom.api.v1.newsletter.domain.QNewsletterDetail.newsletterDetail;
 import static me.bombom.api.v1.newsletter.domain.QNewsletterTranslation.newsletterTranslation;
@@ -14,6 +15,7 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import me.bombom.api.v1.common.CountryCode;
 import me.bombom.api.v1.common.Language;
 import me.bombom.api.v1.newsletter.domain.NewsletterPublicationStatus;
 import me.bombom.api.v1.newsletter.dto.NewsletterResponse;
@@ -29,7 +31,8 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
             Long memberId,
             boolean includeSuspended,
             LocalDate suspendedHiddenThresholdDate,
-            Language language
+            Language language,
+            CountryCode publicationCountry
     ) {
         BooleanExpression publicationStatusCondition = createStatusCondition(includeSuspended, suspendedHiddenThresholdDate);
         BooleanExpression isSubscribedCondition = createIsSubscribedCondition(memberId);
@@ -43,8 +46,10 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         newsletterDetail.subscribeUrl,
                         category.id,
                         category.name,
+                        categoryTranslation.name,
                         newsletter.status,
                         newsletter.source,
+                        newsletter.publicationCountry,
                         isSubscribedCondition
                 ))
                 .from(newsletter)
@@ -53,7 +58,12 @@ public class NewsletterRepositoryImpl implements CustomNewsletterRepository {
                         .and(language == Language.KO ? Expressions.FALSE : newsletterTranslation.language.eq(language.code())))
                 .leftJoin(newsletterSubscriptionCount).on(newsletterSubscriptionCount.newsletterId.eq(newsletter.id))
                 .join(category).on(category.id.eq(newsletter.categoryId))
-                .where(publicationStatusCondition)
+                .leftJoin(categoryTranslation).on(categoryTranslation.categoryId.eq(category.id)
+                        .and(language == Language.KO ? Expressions.FALSE : categoryTranslation.language.eq(language.code())))
+                .where(
+                        publicationStatusCondition,
+                        publicationCountry == null ? null : newsletter.publicationCountry.eq(publicationCountry.value())
+                )
                 .orderBy(
                         newsletterSubscriptionCount.total.coalesce(0).desc(),
                         newsletter.name.asc()

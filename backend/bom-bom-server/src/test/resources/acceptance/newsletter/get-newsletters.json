@@ -90,6 +90,7 @@
       "email": "news@newspick.com",
       "category_id": 1,
       "detail_id": 1,
+      "publication_country": "KR",
       "status": "ACTIVE",
       "source": "EXTERNAL"
     },
@@ -101,6 +102,7 @@
       "email": "editor@ittimes.io",
       "category_id": 2,
       "detail_id": 2,
+      "publication_country": "GB",
       "status": "ACTIVE",
       "source": "EXTERNAL"
     },
@@ -112,6 +114,7 @@
       "email": "biz@biz.com",
       "category_id": 3,
       "detail_id": 3,
+      "publication_country": "US",
       "status": "ACTIVE",
       "source": "EXTERNAL"
     },

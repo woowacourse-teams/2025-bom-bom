@@ -118,6 +118,9 @@ public class InquiryRoomService {
     }
 
     private void validateCategoryExists(Long categoryId) {
+        if (categoryId == null) {
+            return;
+        }
         if (!inquiryCategoryRepository.existsById(categoryId)) {
             throw new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND)
                     .addContext("categoryId", categoryId);

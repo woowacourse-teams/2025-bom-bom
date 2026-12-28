@@ -94,6 +94,22 @@ class InquiryCreationServiceTest {
     }
 
     @Test
+    void 카테고리_없이_문의방을_생성하면_미분류로_저장된다() {
+        InquiryRequester requester = new InquiryRequester(1L, null);
+
+        InquiryRoomResponse response = inquiryCreationService.createInquiry(
+                requester, new CreateInquiryRoomRequest(null, "카테고리 없는 문의", List.of()));
+
+        Long savedCategoryId = jdbcTemplate.queryForObject(
+                "SELECT category_id FROM inquiry_room WHERE id = ?", Long.class, response.id());
+        assertSoftly(softly -> {
+            softly.assertThat(response.categoryId()).isNull();
+            softly.assertThat(savedCategoryId).isNull();
+            softly.assertThat(countMessages()).isEqualTo(1);
+        });
+    }
+
+    @Test
     void 이미지만으로도_문의방을_생성할_수_있다() {
         InquiryRequester requester = new InquiryRequester(1L, null);
 

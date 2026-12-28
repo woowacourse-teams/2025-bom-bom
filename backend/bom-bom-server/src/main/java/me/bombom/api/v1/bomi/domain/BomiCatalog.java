@@ -12,8 +12,7 @@ import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 
 /**
- * 전체 봄이 아이템 목록. 꾸민 적 없는 회원의 기본 모습을 정하고, 저장하려는 모습이 올바른지 검사한다.
- * 아이템 표가 작아(수십 행) 요청마다 전체를 읽어 만든다.
+ * 전체 봄이 아이템 목록. 꾸민 적 없는 회원의 기본 모습을 정하고, 저장하려는 모습이 올바른지 검사한다. 아이템 표가 작아(수십 행) 요청마다 전체를 읽어 만든다.
  */
 public class BomiCatalog {
 
@@ -40,7 +39,7 @@ public class BomiCatalog {
     }
 
     /**
-     * 착용한 아이템이 카탈로그에 있고, 제자리에 들어갔고, 기본 아이템이거나 보유한 것인지 검사한다.
+     * 착용한 아이템이 카탈로그에 있고, 공개돼 있고, 제자리에 들어갔고, 기본 아이템이거나 보유한 것인지 검사한다.
      */
     public void validate(Long memberId, BomiLook look, Set<Long> ownedItemIds) {
         look.equippedItemIds().forEach((slot, itemId) -> {
@@ -51,6 +50,13 @@ public class BomiCatalog {
                         .addContext("slot", slot)
                         .addContext("itemId", itemId)
                         .addContext("reason", "존재하지 않는 아이템입니다");
+            }
+            if (!item.isVisible()) {
+                throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)
+                        .addContext(ErrorContextKeys.MEMBER_ID, memberId)
+                        .addContext("slot", slot)
+                        .addContext("itemId", itemId)
+                        .addContext("reason", "비공개 아이템은 착용할 수 없습니다");
             }
             if (item.getSlot() != slot) {
                 throw new CIllegalArgumentException(ErrorDetail.INVALID_INPUT_VALUE)

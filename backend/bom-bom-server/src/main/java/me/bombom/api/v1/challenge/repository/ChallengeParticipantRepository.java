@@ -2,6 +2,7 @@ package me.bombom.api.v1.challenge.repository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import me.bombom.api.v1.challenge.domain.ChallengeDailyStatus;
@@ -272,4 +273,17 @@ public interface ChallengeParticipantRepository extends JpaRepository<ChallengeP
             WHERE cp.memberId = :memberId
             """)
     void bulkDeleteAllByMemberId(@Param("memberId") Long memberId);
+
+    @Query("""
+            SELECT p.memberId FROM ChallengeParticipant p
+            JOIN Challenge c ON c.id = p.challengeId
+            WHERE p.memberId IN :memberIds AND c.startDate <= :today
+            GROUP BY p.memberId
+            HAVING COUNT(p) >= :threshold
+            """)
+    List<Long> findMemberIdsWithStartedChallengeCountAtLeast(
+            @Param("memberIds") Collection<Long> memberIds,
+            @Param("threshold") long threshold,
+            @Param("today") LocalDate today
+    );
 }

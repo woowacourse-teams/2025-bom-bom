@@ -4,6 +4,7 @@ import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
+
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -14,12 +15,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.badge.service.BadgeService;
 import me.bombom.api.v1.challenge.domain.Challenge;
-import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
 import me.bombom.api.v1.challenge.domain.ChallengeFilter;
 import me.bombom.api.v1.challenge.domain.ChallengeGrade;
 import me.bombom.api.v1.challenge.domain.ChallengeParticipant;
@@ -37,6 +38,8 @@ import me.bombom.api.v1.challenge.dto.response.ChallengeLandingResponse;
 import me.bombom.api.v1.challenge.dto.response.ChallengeNewsletterResponse;
 import me.bombom.api.v1.challenge.dto.response.ChallengeResponse;
 import me.bombom.api.v1.challenge.dto.response.ChallengeTeamListResponse;
+import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
+import me.bombom.api.v1.challenge.event.ChallengeJoinedEvent;
 import me.bombom.api.v1.challenge.repository.ChallengeParticipantRepository;
 import me.bombom.api.v1.challenge.repository.ChallengeRepository;
 import me.bombom.api.v1.challenge.repository.ChallengeTeamRepository;
@@ -154,12 +157,13 @@ public class ChallengeService {
             log.debug("챌린지 신청 중복 요청 - challengeId={}, memberId={}", challengeId, member.getId());
             return;
         }
-        
+
         if (reason != EligibilityReason.ELIGIBLE) {
             throw createApplyException(challengeId, member, reason);
         }
 
-        Long teamId = challenge.hasStarted(LocalDate.now(clock)) ? getFewestTeamId(challengeId) : null;
+        boolean hasStarted = challenge.hasStarted(LocalDate.now(clock));
+        Long teamId = hasStarted ? getFewestTeamId(challengeId) : null;
 
         ChallengeParticipant participant = ChallengeParticipant.builder()
                 .challengeId(challengeId)
@@ -169,6 +173,9 @@ public class ChallengeService {
                 .build();
 
         challengeParticipantRepository.save(participant);
+        if (hasStarted) {
+            applicationEventPublisher.publishEvent(new ChallengeJoinedEvent(challengeId, List.of(member.getId())));
+        }
     }
 
     @Transactional
@@ -185,7 +192,8 @@ public class ChallengeService {
                     .addContext("reason", "이미 시작된 챌린지는 취소할 수 없습니다.");
         }
 
-        ChallengeParticipant participant = challengeParticipantRepository.findByChallengeIdAndMemberId(challengeId, member.getId())
+        ChallengeParticipant participant = challengeParticipantRepository.findByChallengeIdAndMemberId(challengeId,
+                        member.getId())
                 .orElseThrow(() -> new CIllegalArgumentException(ErrorDetail.ENTITY_NOT_FOUND)
                         .addContext(ErrorContextKeys.ENTITY_TYPE, "challengeParticipant")
                         .addContext(ErrorContextKeys.MEMBER_ID, member.getId())
@@ -205,9 +213,27 @@ public class ChallengeService {
         return challengeRepository.findEndedChallengesPendingBadge(date, MIN_CHALLENGE_TOTAL_DAYS_FOR_BADGE);
     }
 
+    @Transactional(readOnly = true)
+    public void publishJoinedEventsForChallengesStartingOn(LocalDate date) {
+        List<Long> challengeIds = challengeRepository.findChallengesStartingOn(date).stream()
+                .map(Challenge::getId)
+                .toList();
+        if (challengeIds.isEmpty()) {
+            return;
+        }
+        challengeParticipantRepository.findAllByChallengeIdIn(challengeIds).stream()
+                .collect(Collectors.groupingBy(
+                        ChallengeParticipant::getChallengeId,
+                        Collectors.mapping(ChallengeParticipant::getMemberId, Collectors.toList())
+                ))
+                .forEach((challengeId, memberIds) ->
+                        applicationEventPublisher.publishEvent(new ChallengeJoinedEvent(challengeId, memberIds)));
+    }
+
     @Transactional
     public void processEndedChallenge(Challenge challenge) {
-        List<ChallengeParticipant> participants = challengeParticipantRepository.findAllByChallengeId(challenge.getId());
+        List<ChallengeParticipant> participants = challengeParticipantRepository.findAllByChallengeId(
+                challenge.getId());
         badgeService.issueChallengeBadges(challenge, participants);
         challenge.markBadgeAsIssued();
         challengeRepository.save(challenge);
@@ -251,7 +277,8 @@ public class ChallengeService {
     }
 
     private Map<Long, List<ChallengeNewsletterResponse>> getNewslettersByChallengeId(List<Long> challengeIds) {
-        List<ChallengeNewsletterRow> rows = newsletterGroupItemRepository.findChallengeNewsletterRowsByChallengeIds(challengeIds);
+        List<ChallengeNewsletterRow> rows = newsletterGroupItemRepository.findChallengeNewsletterRowsByChallengeIds(
+                challengeIds);
 
         return rows.stream()
                 .collect(groupingBy(
@@ -341,7 +368,8 @@ public class ChallengeService {
             return EligibilityReason.ALREADY_APPLIED;
         }
 
-        boolean hasSubscribedNewsletter = newsletterGroupItemRepository.existsSubscribedNewsletter(challengeId, memberId);
+        boolean hasSubscribedNewsletter = newsletterGroupItemRepository.existsSubscribedNewsletter(challengeId,
+                memberId);
         if (!hasSubscribedNewsletter) {
             return EligibilityReason.NOT_SUBSCRIBED;
         }

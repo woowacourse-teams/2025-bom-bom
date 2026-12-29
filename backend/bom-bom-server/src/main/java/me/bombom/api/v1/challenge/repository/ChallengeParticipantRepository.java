@@ -217,6 +217,8 @@ public interface ChallengeParticipantRepository extends JpaRepository<ChallengeP
 
     List<ChallengeParticipant> findAllByChallengeId(Long challengeId);
 
+    List<ChallengeParticipant> findAllByChallengeIdIn(Collection<Long> challengeIds);
+
     @Query("""
         SELECT cp
         FROM ChallengeParticipant cp

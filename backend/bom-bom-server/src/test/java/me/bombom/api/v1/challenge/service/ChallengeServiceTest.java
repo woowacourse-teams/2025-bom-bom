@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.challenge.domain.Challenge;
+import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
 import me.bombom.api.v1.challenge.domain.ChallengeFilter;
 import me.bombom.api.v1.challenge.domain.ChallengeGrade;
 import me.bombom.api.v1.challenge.domain.ChallengeParticipant;
@@ -43,8 +44,11 @@ import me.bombom.support.integration.IntegrationTest;
 import me.bombom.support.time.MutableClock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 @IntegrationTest
+@RecordApplicationEvents
 class ChallengeServiceTest {
 
     @Autowired
@@ -82,6 +86,9 @@ class ChallengeServiceTest {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private ApplicationEvents applicationEvents;
 
     @Test
     void 챌린지_목록이_없으면_빈_리스트를_반환한다() {
@@ -408,6 +415,31 @@ class ChallengeServiceTest {
 
         // then
         assertThat(challengeParticipantRepository.findAllByChallengeId(challenge.getId())).hasSize(1);
+    }
+
+    @Test
+    void 종료_챌린지를_처리하면_참여자_전원으로_수료_이벤트를_발행한다() {
+        // given
+        LocalDate today = LocalDate.of(2026, 1, 5);
+        clock.setDate(today);
+        Challenge challenge = challengeRepository.save(
+                TestFixture.createChallenge("종료챌린지", today.minusDays(20), today.minusDays(1), 20, 1L));
+        Member completed = saveMember("수료회원", "challenge-completed");
+        Member failed = saveMember("미수료회원", "challenge-failed");
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(challenge.getId(), completed.getId(), 20));
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(challenge.getId(), failed.getId(), 0));
+
+        // when
+        challengeService.processEndedChallenge(challenge);
+
+        // then
+        List<ChallengeCompletedEvent> events = applicationEvents.stream(ChallengeCompletedEvent.class).toList();
+        assertSoftly(softly -> {
+            softly.assertThat(events).hasSize(1);
+            softly.assertThat(events.getFirst().challengeId()).isEqualTo(challenge.getId());
+            softly.assertThat(events.getFirst().memberIds())
+                    .containsExactlyInAnyOrder(completed.getId(), failed.getId());
+        });
     }
 
     @Test

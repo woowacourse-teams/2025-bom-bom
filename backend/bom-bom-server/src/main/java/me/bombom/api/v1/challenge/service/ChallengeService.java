@@ -19,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.badge.service.BadgeService;
 import me.bombom.api.v1.challenge.domain.Challenge;
+import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
 import me.bombom.api.v1.challenge.domain.ChallengeFilter;
 import me.bombom.api.v1.challenge.domain.ChallengeGrade;
 import me.bombom.api.v1.challenge.domain.ChallengeParticipant;
@@ -47,6 +48,7 @@ import me.bombom.api.v1.common.exception.UnauthorizedException;
 import me.bombom.api.v1.common.util.DateUtils;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.newsletter.repository.NewsletterGroupItemRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +68,7 @@ public class ChallengeService {
     private final ChallengeTeamRepository challengeTeamRepository;
     private final BadgeService badgeService;
     private final Clock clock;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public List<ChallengeResponse> getChallenges(Member member, ChallengeFilter view) {
         List<Challenge> challenges = challengeRepository.findAll();
@@ -208,6 +211,12 @@ public class ChallengeService {
         badgeService.issueChallengeBadges(challenge, participants);
         challenge.markBadgeAsIssued();
         challengeRepository.save(challenge);
+        applicationEventPublisher.publishEvent(new ChallengeCompletedEvent(
+                challenge.getId(),
+                participants.stream()
+                        .map(ChallengeParticipant::getMemberId)
+                        .toList()
+        ));
     }
 
     public ChallengeTeamListResponse getTeamList(Long challengeId, Member member) {

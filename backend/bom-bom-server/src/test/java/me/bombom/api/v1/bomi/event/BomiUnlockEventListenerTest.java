@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import java.util.List;
 import me.bombom.api.v1.bomi.domain.BomiUnlockType;
 import me.bombom.api.v1.bomi.service.BomiUnlockService;
+import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
 import me.bombom.api.v1.reading.event.ContinueReadingIncreasedEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,13 @@ class BomiUnlockEventListenerTest {
         bomiUnlockEventListener.on(new ContinueReadingIncreasedEvent(1L, 7));
 
         verify(bomiUnlockService).unlock(BomiUnlockType.STREAK_DAYS, List.of(1L));
+    }
+
+    @Test
+    void 챌린지가_끝나면_참여자의_챌린지_수료_조건을_판단한다() {
+        bomiUnlockEventListener.on(new ChallengeCompletedEvent(10L, List.of(1L, 2L)));
+
+        verify(bomiUnlockService).unlock(BomiUnlockType.CHALLENGE_COMPLETE, List.of(1L, 2L));
     }
 
     @Test

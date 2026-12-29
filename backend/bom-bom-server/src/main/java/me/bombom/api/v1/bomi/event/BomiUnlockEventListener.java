@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.bomi.domain.BomiUnlockType;
 import me.bombom.api.v1.bomi.service.BomiUnlockService;
+import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
 import me.bombom.api.v1.reading.event.ContinueReadingIncreasedEvent;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.retry.annotation.Backoff;
@@ -30,6 +31,23 @@ public class BomiUnlockEventListener {
     )
     public void on(ContinueReadingIncreasedEvent event) {
         bomiUnlockService.unlock(BomiUnlockType.STREAK_DAYS, List.of(event.memberId()));
+    }
+
+    @Async("bomiUnlockExecutor")
+    @TransactionalEventListener
+    @Retryable(
+            retryFor = TransientDataAccessException.class,
+            maxAttempts = 3,
+            backoff = @Backoff(delay = 500, multiplier = 2, random = true)
+    )
+    public void on(ChallengeCompletedEvent event) {
+        bomiUnlockService.unlock(BomiUnlockType.CHALLENGE_COMPLETE, event.memberIds());
+    }
+
+    @Recover
+    void recover(Exception e, ChallengeCompletedEvent event) {
+        log.error("봄이 아이템 해금 실패 - type={}, challengeId={}, memberCount={}",
+                BomiUnlockType.CHALLENGE_COMPLETE, event.challengeId(), event.memberIds().size(), e);
     }
 
     @Recover

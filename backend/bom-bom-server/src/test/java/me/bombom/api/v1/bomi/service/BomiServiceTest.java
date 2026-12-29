@@ -1,5 +1,6 @@
 package me.bombom.api.v1.bomi.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import static org.assertj.core.groups.Tuple.tuple;
@@ -18,16 +19,21 @@ import me.bombom.api.v1.bomi.domain.BomiImageRole;
 import me.bombom.api.v1.bomi.domain.BomiItem;
 import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
 import me.bombom.api.v1.bomi.domain.BomiItemUnlock;
+import me.bombom.api.v1.bomi.domain.BomiItemUnlockCondition;
+import me.bombom.api.v1.bomi.domain.BomiUnlockType;
 import me.bombom.api.v1.bomi.domain.BomiLook;
 import me.bombom.api.v1.bomi.domain.BomiPose;
 import me.bombom.api.v1.bomi.domain.BomiSlot;
+import me.bombom.api.v1.bomi.dto.request.CheckNewBomiItemsRequest;
 import me.bombom.api.v1.bomi.dto.request.BomiItemsRequest;
 import me.bombom.api.v1.bomi.dto.request.UpdateBomiRequest;
 import me.bombom.api.v1.bomi.dto.response.BomiItemImageResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiItemResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiResponse;
+import me.bombom.api.v1.bomi.dto.response.BomiUnlockConditionResponse;
 import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemUnlockConditionRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemUnlockRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
@@ -78,6 +84,9 @@ class BomiServiceTest {
 
     @Autowired
     private BomiItemUnlockRepository bomiItemUnlockRepository;
+
+    @Autowired
+    private BomiItemUnlockConditionRepository bomiItemUnlockConditionRepository;
 
     private Member member;
 
@@ -327,6 +336,55 @@ class BomiServiceTest {
     @Test
     void 회원_목록이_비어_있으면_빈_결과를_돌려준다() {
         assertSoftly(softly -> softly.assertThat(bomiService.findLooks(List.of())).isEmpty());
+    }
+
+    @Test
+    void 카탈로그는_해금_조건이_있는_아이템에만_조건을_담는다() {
+        bomiItemUnlockConditionRepository.save(BomiItemUnlockCondition.builder()
+                .itemId(CAPE)
+                .type(BomiUnlockType.CHALLENGE_COMPLETE)
+                .threshold(1)
+                .build());
+
+        List<BomiItemResponse> items = bomiService.getItems();
+
+        assertSoftly(softly -> {
+            softly.assertThat(items).filteredOn(item -> item.id() == CAPE)
+                    .extracting(BomiItemResponse::unlockCondition)
+                    .containsExactly(new BomiUnlockConditionResponse(BomiUnlockType.CHALLENGE_COMPLETE, 1));
+            softly.assertThat(items).filteredOn(item -> item.id() != CAPE)
+                    .extracting(BomiItemResponse::unlockCondition)
+                    .containsOnlyNulls();
+        });
+    }
+
+    @Test
+    void 새_아이템은_확인하지_않은_내_공개_보유_아이템만_돌려준다() {
+        Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
+        BomiItem hidden = addHair("숨긴 헤어", false, 2);
+        own(CAPE);
+        own(MEDAL);
+        own(hidden.getId());
+        bomiItemOwnershipRepository.save(BomiItemOwnership.builder().memberId(other.getId()).itemId(LONG_FEMALE_HAIR).build());
+        bomiService.checkNewItems(member, new CheckNewBomiItemsRequest(List.of(MEDAL)));
+
+        List<Long> itemIds = bomiService.getNewItems(member).itemIds();
+
+        assertThat(itemIds).containsExactly(CAPE);
+    }
+
+    @Test
+    void 확인_처리는_내_보유_아이템에만_적용된다() {
+        Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
+        own(CAPE);
+        bomiItemOwnershipRepository.save(BomiItemOwnership.builder().memberId(other.getId()).itemId(CAPE).build());
+
+        bomiService.checkNewItems(member, new CheckNewBomiItemsRequest(List.of(CAPE)));
+
+        assertSoftly(softly -> {
+            softly.assertThat(bomiService.getNewItems(member).itemIds()).isEmpty();
+            softly.assertThat(bomiService.getNewItems(other).itemIds()).containsExactly(CAPE);
+        });
     }
 
     private void own(long itemId) {

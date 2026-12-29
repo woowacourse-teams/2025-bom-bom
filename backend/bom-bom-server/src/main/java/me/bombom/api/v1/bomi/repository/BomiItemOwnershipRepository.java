@@ -31,4 +31,23 @@ public interface BomiItemOwnershipRepository extends JpaRepository<BomiItemOwner
             WHERE o.memberId = :memberId
             """)
     void bulkDeleteAllByMemberId(@Param("memberId") Long memberId);
+
+    @Query("""
+            SELECT o.itemId FROM BomiItemOwnership o
+            JOIN BomiItem i ON i.id = o.itemId
+            WHERE o.memberId = :memberId AND o.acknowledgedAt IS NULL AND i.isVisible = true
+            ORDER BY o.itemId
+            """)
+    List<Long> findNewVisibleItemIds(@Param("memberId") Long memberId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE BomiItemOwnership o SET o.acknowledgedAt = :now
+            WHERE o.memberId = :memberId AND o.itemId IN :itemIds AND o.acknowledgedAt IS NULL
+            """)
+    void markChecked(
+            @Param("memberId") Long memberId,
+            @Param("itemIds") Collection<Long> itemIds,
+            @Param("now") LocalDateTime now
+    );
 }

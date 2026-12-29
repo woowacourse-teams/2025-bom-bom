@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,14 +17,18 @@ import me.bombom.api.v1.bomi.domain.BomiCatalog;
 import me.bombom.api.v1.bomi.domain.BomiItem;
 import me.bombom.api.v1.bomi.domain.BomiItemImage;
 import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
+import me.bombom.api.v1.bomi.domain.BomiItemUnlockCondition;
 import me.bombom.api.v1.bomi.domain.BomiLook;
+import me.bombom.api.v1.bomi.dto.request.CheckNewBomiItemsRequest;
 import me.bombom.api.v1.bomi.dto.request.UpdateBomiRequest;
 import me.bombom.api.v1.bomi.dto.response.BomiItemResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiResponse;
+import me.bombom.api.v1.bomi.dto.response.NewBomiItemsResponse;
 import me.bombom.api.v1.bomi.repository.BomiItemImageRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
-import me.bombom.api.v1.bomi.repository.BomiItemUnlockRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemUnlockConditionRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemUnlockRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.common.exception.CServerErrorException;
 import me.bombom.api.v1.member.domain.Member;
@@ -48,6 +53,7 @@ public class BomiService {
     private final BomiItemImageRepository bomiItemImageRepository;
     private final BomiItemOwnershipRepository bomiItemOwnershipRepository;
     private final BomiItemUnlockRepository bomiItemUnlockRepository;
+    private final BomiItemUnlockConditionRepository bomiItemUnlockConditionRepository;
     private final Clock clock;
 
     /**
@@ -59,8 +65,14 @@ public class BomiService {
         Map<Long, List<BomiItemImage>> imagesByItemId = bomiItemImageRepository.findAll().stream()
                 .sorted(IMAGE_ORDER)
                 .collect(Collectors.groupingBy(BomiItemImage::getItemId));
+        Map<Long, BomiItemUnlockCondition> conditionsByItemId = bomiItemUnlockConditionRepository.findAll().stream()
+                .collect(Collectors.toMap(BomiItemUnlockCondition::getItemId, Function.identity()));
         return items.stream()
-                .map(item -> BomiItemResponse.of(item, imagesByItemId.getOrDefault(item.getId(), List.of())))
+                .map(item -> BomiItemResponse.of(
+                        item,
+                        imagesByItemId.getOrDefault(item.getId(), List.of()),
+                        conditionsByItemId.get(item.getId())
+                ))
                 .toList();
     }
 
@@ -101,6 +113,16 @@ public class BomiService {
         BomiLook look = request.toLook();
         loadCatalog().validate(member.getId(), look, new HashSet<>(findOwnedItemIds(member.getId())));
         bomiRepository.upsert(member.getId(), look, LocalDateTime.now(clock));
+    }
+
+    public NewBomiItemsResponse getNewItems(Member member) {
+        return new NewBomiItemsResponse(
+                bomiItemOwnershipRepository.findNewVisibleItemIds(member.getId()));
+    }
+
+    @Transactional
+    public void checkNewItems(Member member, CheckNewBomiItemsRequest request) {
+        bomiItemOwnershipRepository.markChecked(member.getId(), request.itemIds(), LocalDateTime.now(clock));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

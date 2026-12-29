@@ -8,6 +8,7 @@ import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import me.bombom.support.acceptance.AcceptanceTest;
 import me.bombom.support.acceptance.ResetsAcceptanceData;
@@ -126,6 +127,48 @@ class BomiControllerTest {
                 .get("/api/v1/members/me/bomi")
                 .then()
                 .statusCode(401);
+    }
+
+    @Test
+    @ResetsAcceptanceData
+    void 새_아이템을_조회하고_확인_처리하면_더_이상_새_아이템이_아니다() {
+        JsonPath before = getNewItems().statusCode(200).extract().jsonPath();
+
+        RestAssured.given()
+                .contentType(ContentType.JSON)
+                .header(MEMBER_ID, MEMBER_ID_VALUE)
+                .body(Map.of("itemIds", List.of(9L)))
+                .when()
+                .post("/api/v1/members/me/bomi/new-items/check")
+                .then()
+                .statusCode(204);
+        JsonPath after = getNewItems().statusCode(200).extract().jsonPath();
+
+        assertSoftly(softly -> {
+            softly.assertThat(before.getList("itemIds", Long.class)).containsExactly(9L);
+            softly.assertThat(after.getList("itemIds", Long.class)).isEmpty();
+        });
+    }
+
+    @Test
+    void 확인_처리할_아이템이_없으면_400을_반환한다() {
+        RestAssured.given()
+                .contentType(ContentType.JSON)
+                .header(MEMBER_ID, MEMBER_ID_VALUE)
+                .body(Map.of("itemIds", List.of()))
+                .when()
+                .post("/api/v1/members/me/bomi/new-items/check")
+                .then()
+                .statusCode(400);
+    }
+
+    private static ValidatableResponse getNewItems() {
+        return RestAssured.given()
+                .accept(ContentType.JSON)
+                .header(MEMBER_ID, MEMBER_ID_VALUE)
+                .when()
+                .get("/api/v1/members/me/bomi/new-items")
+                .then();
     }
 
     private static ValidatableResponse getBomi() {

@@ -135,6 +135,26 @@ class BomiUnlockServiceTest {
     }
 
     @Test
+    void 탈퇴해_없는_회원_id가_섞여도_있는_회원에게만_지급한다() {
+        saveCondition(CAPE, BomiUnlockType.STREAK_DAYS, 1);
+        Member member = saveMemberWithMaxStreak(1);
+        continueReadingRealtimeRepository.save(ContinueReadingRealtime.builder()
+                .memberId(Long.MAX_VALUE)
+                .dayCount(0)
+                .maxDayCount(1)
+                .build());
+
+        bomiUnlockService.unlock(BomiUnlockType.STREAK_DAYS, List.of(member.getId(), Long.MAX_VALUE));
+
+        assertSoftly(softly -> {
+            softly.assertThat(bomiItemUnlockRepository.findAll())
+                    .extracting(BomiItemUnlock::getMemberId)
+                    .containsExactly(member.getId());
+            softly.assertThat(bomiItemOwnershipRepository.findAllByMemberId(Long.MAX_VALUE)).isEmpty();
+        });
+    }
+
+    @Test
     void 회원_목록이_비어_있으면_아무것도_하지_않는다() {
         saveCondition(CAPE, BomiUnlockType.STREAK_DAYS, 1);
 

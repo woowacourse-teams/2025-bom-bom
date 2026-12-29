@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -222,9 +221,9 @@ public class ChallengeService {
             return;
         }
         challengeParticipantRepository.findAllByChallengeIdIn(challengeIds).stream()
-                .collect(Collectors.groupingBy(
+                .collect(groupingBy(
                         ChallengeParticipant::getChallengeId,
-                        Collectors.mapping(ChallengeParticipant::getMemberId, Collectors.toList())
+                        mapping(ChallengeParticipant::getMemberId, toList())
                 ))
                 .forEach((challengeId, memberIds) ->
                         applicationEventPublisher.publishEvent(new ChallengeJoinedEvent(challengeId, memberIds)));

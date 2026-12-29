@@ -5,6 +5,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -29,6 +30,11 @@ public class BomiItemOwnership extends BaseEntity {
 
     @Column(nullable = false)
     private Long itemId;
+
+    /**
+     * 회원이 새로 받은 아이템을 꾸미기 화면에서 인지한 시각. NULL이면 새 아이템(NEW)이다.
+     */
+    private LocalDateTime acknowledgedAt;
 
     @Builder
     public BomiItemOwnership(Long id, @NonNull Long memberId, @NonNull Long itemId) {

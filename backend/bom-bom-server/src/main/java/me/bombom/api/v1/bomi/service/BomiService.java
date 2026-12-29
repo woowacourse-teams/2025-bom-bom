@@ -22,6 +22,7 @@ import me.bombom.api.v1.bomi.dto.response.BomiItemResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiResponse;
 import me.bombom.api.v1.bomi.repository.BomiItemImageRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemUnlockRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.common.exception.CServerErrorException;
@@ -46,6 +47,7 @@ public class BomiService {
     private final BomiItemRepository bomiItemRepository;
     private final BomiItemImageRepository bomiItemImageRepository;
     private final BomiItemOwnershipRepository bomiItemOwnershipRepository;
+    private final BomiItemUnlockRepository bomiItemUnlockRepository;
     private final Clock clock;
 
     /**
@@ -105,6 +107,7 @@ public class BomiService {
     public void deleteAllByMemberId(Long memberId) {
         bomiRepository.bulkDeleteAllByMemberId(memberId);
         bomiItemOwnershipRepository.bulkDeleteAllByMemberId(memberId);
+        bomiItemUnlockRepository.bulkDeleteAllByMemberId(memberId);
     }
 
     private void fillDefaultLooks(Map<Long, BomiLook> looks, Collection<Long> memberIds) {

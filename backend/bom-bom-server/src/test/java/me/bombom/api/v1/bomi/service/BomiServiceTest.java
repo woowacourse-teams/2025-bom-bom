@@ -17,6 +17,7 @@ import me.bombom.api.v1.bomi.domain.Bomi;
 import me.bombom.api.v1.bomi.domain.BomiImageRole;
 import me.bombom.api.v1.bomi.domain.BomiItem;
 import me.bombom.api.v1.bomi.domain.BomiItemOwnership;
+import me.bombom.api.v1.bomi.domain.BomiItemUnlock;
 import me.bombom.api.v1.bomi.domain.BomiLook;
 import me.bombom.api.v1.bomi.domain.BomiPose;
 import me.bombom.api.v1.bomi.domain.BomiSlot;
@@ -27,6 +28,7 @@ import me.bombom.api.v1.bomi.dto.response.BomiItemResponse;
 import me.bombom.api.v1.bomi.dto.response.BomiResponse;
 import me.bombom.api.v1.bomi.repository.BomiItemOwnershipRepository;
 import me.bombom.api.v1.bomi.repository.BomiItemRepository;
+import me.bombom.api.v1.bomi.repository.BomiItemUnlockRepository;
 import me.bombom.api.v1.bomi.repository.BomiRepository;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
@@ -73,6 +75,9 @@ class BomiServiceTest {
 
     @Autowired
     private BomiItemRepository bomiItemRepository;
+
+    @Autowired
+    private BomiItemUnlockRepository bomiItemUnlockRepository;
 
     private Member member;
 
@@ -285,9 +290,10 @@ class BomiServiceTest {
     }
 
     @Test
-    void 회원의_봄이와_보유_아이템을_모두_삭제하고_다른_회원의_봄이는_남긴다() {
+    void 회원의_봄이와_보유_아이템과_해금_기록을_모두_삭제하고_다른_회원의_봄이는_남긴다() {
         Member other = memberRepository.save(TestFixture.uniqueMemberFixture());
         own(CAPE);
+        bomiItemUnlockRepository.save(BomiItemUnlock.builder().memberId(member.getId()).itemId(CAPE).build());
         bomiService.updateBomi(member, request(BomiPose.STANDING, FEMALE_HAIR, SMILE, null));
         bomiService.updateBomi(other, request(BomiPose.STANDING, FEMALE_HAIR, SMILE, null));
 
@@ -297,6 +303,9 @@ class BomiServiceTest {
             softly.assertThat(bomiRepository.findByMemberId(member.getId())).isEmpty();
             softly.assertThat(bomiRepository.findByMemberId(other.getId())).isPresent();
             softly.assertThat(bomiItemOwnershipRepository.findAllByMemberId(member.getId())).isEmpty();
+            softly.assertThat(bomiItemUnlockRepository.findAll())
+                    .extracting(BomiItemUnlock::getMemberId)
+                    .doesNotContain(member.getId());
         });
     }
 

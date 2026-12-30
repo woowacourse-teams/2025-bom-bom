@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.util.List;
 import me.bombom.api.v1.bomi.domain.BomiItem;
 import me.bombom.api.v1.bomi.domain.BomiItemImage;
+import me.bombom.api.v1.bomi.domain.BomiItemUnlockCondition;
 import me.bombom.api.v1.bomi.domain.BomiSlot;
 
 public record BomiItemResponse(
@@ -25,10 +26,13 @@ public record BomiItemResponse(
         boolean isDefault,
 
         @Schema(description = "포즈별 레이어 이미지", requiredMode = RequiredMode.REQUIRED)
-        List<BomiItemImageResponse> images
+        List<BomiItemImageResponse> images,
+
+        @Schema(description = "해금 조건. 없으면 null", requiredMode = RequiredMode.NOT_REQUIRED, nullable = true)
+        BomiUnlockConditionResponse unlockCondition
 ) {
 
-    public static BomiItemResponse of(BomiItem item, List<BomiItemImage> images) {
+    public static BomiItemResponse of(BomiItem item, List<BomiItemImage> images, BomiItemUnlockCondition condition) {
         return new BomiItemResponse(
                 item.getId(),
                 item.getName(),
@@ -37,7 +41,8 @@ public record BomiItemResponse(
                 item.isDefault(),
                 images.stream()
                         .map(BomiItemImageResponse::from)
-                        .toList()
+                        .toList(),
+                condition == null ? null : BomiUnlockConditionResponse.from(condition)
         );
     }
 }

@@ -63,6 +63,27 @@ public class AsyncConfig implements AsyncConfigurer {
         executor.initialize();
         return executor;
     }
+    
+    @Bean(name = "bomiUnlockExecutor")
+    public Executor bomiUnlockExecutor(BomiUnlockAsyncExecutorProperties props) {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(props.getCorePoolSize());
+        executor.setMaxPoolSize(props.getMaxPoolSize());
+        executor.setQueueCapacity(props.getQueueCapacity());
+        executor.setThreadNamePrefix("bomi-unlock-");
+        executor.setRejectedExecutionHandler((runnable, threadPoolExecutor) ->
+                log.error("[봄이 해금 거부] 해금 작업이 거부되어 유실되었습니다. task={}, "
+                                + "isShutdown={}, activeCount={}, poolSize={}/{}, queueSize={}/{}",
+                        runnable,
+                        threadPoolExecutor.isShutdown(),
+                        threadPoolExecutor.getActiveCount(),
+                        threadPoolExecutor.getPoolSize(), props.getMaxPoolSize(),
+                        threadPoolExecutor.getQueue().size(), props.getQueueCapacity()));
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(60);
+        executor.initialize();
+        return executor;
+    }
 
     @Override
     public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {

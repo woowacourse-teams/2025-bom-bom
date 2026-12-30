@@ -23,6 +23,7 @@ public class ChallengeScheduler {
 
     private static final String DAILY_CRON = "0 0 0 * * *";
     private static final String CHALLENGE_START_NOTIFICATION_CRON = "0 10 3 * * *";
+    private static final String CHALLENGE_JOINED_EVENT_CRON = "0 5 0 * * *";
     private static final String SEOUL_TIMEZONE = "Asia/Seoul";
 
     private final Clock clock;
@@ -82,6 +83,18 @@ public class ChallengeScheduler {
             challengeTeamService.resetTeamsProgress(ongoingChallenges);
         } catch (Exception e) {
             log.error("팀 평균 달성률 초기화 중 오류 발생 - date={}", today, e);
+        }
+    }
+
+    @Scheduled(cron = CHALLENGE_JOINED_EVENT_CRON, zone = SEOUL_TIMEZONE)
+    @SchedulerLock(name = "publish_challenge_joined_events", lockAtLeastFor = "PT4S", lockAtMostFor = "PT9S")
+    public void publishChallengeJoinedEvents() {
+        LocalDate today = LocalDate.now(clock);
+        log.info("오늘 시작하는 챌린지 참여 이벤트 발행 시작 - date={}", today);
+        try {
+            challengeService.publishJoinedEventsForChallengesStartingOn(today);
+        } catch (Exception e) {
+            log.error("챌린지 참여 이벤트 발행 중 오류 발생 - date={}", today, e);
         }
     }
 

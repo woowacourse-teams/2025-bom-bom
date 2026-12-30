@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 import me.bombom.api.v1.TestFixture;
 import me.bombom.api.v1.challenge.domain.Challenge;
+import me.bombom.api.v1.challenge.event.ChallengeCompletedEvent;
+import me.bombom.api.v1.challenge.event.ChallengeJoinedEvent;
 import me.bombom.api.v1.challenge.domain.ChallengeFilter;
 import me.bombom.api.v1.challenge.domain.ChallengeGrade;
 import me.bombom.api.v1.challenge.domain.ChallengeParticipant;
@@ -43,8 +45,11 @@ import me.bombom.support.integration.IntegrationTest;
 import me.bombom.support.time.MutableClock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
 @IntegrationTest
+@RecordApplicationEvents
 class ChallengeServiceTest {
 
     @Autowired
@@ -82,6 +87,9 @@ class ChallengeServiceTest {
 
     @Autowired
     private MutableClock clock;
+
+    @Autowired
+    private ApplicationEvents applicationEvents;
 
     @Test
     void 챌린지_목록이_없으면_빈_리스트를_반환한다() {
@@ -408,6 +416,102 @@ class ChallengeServiceTest {
 
         // then
         assertThat(challengeParticipantRepository.findAllByChallengeId(challenge.getId())).hasSize(1);
+    }
+
+    @Test
+    void 종료_챌린지를_처리하면_참여자_전원으로_수료_이벤트를_발행한다() {
+        // given
+        LocalDate today = LocalDate.of(2026, 1, 5);
+        clock.setDate(today);
+        Challenge challenge = challengeRepository.save(
+                TestFixture.createChallenge("종료챌린지", today.minusDays(20), today.minusDays(1), 20, 1L));
+        Member completed = saveMember("수료회원", "challenge-completed");
+        Member failed = saveMember("미수료회원", "challenge-failed");
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(challenge.getId(), completed.getId(), 20));
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(challenge.getId(), failed.getId(), 0));
+
+        // when
+        challengeService.processEndedChallenge(challenge);
+
+        // then
+        List<ChallengeCompletedEvent> events = applicationEvents.stream(ChallengeCompletedEvent.class).toList();
+        assertSoftly(softly -> {
+            softly.assertThat(events).hasSize(1);
+            softly.assertThat(events.getFirst().challengeId()).isEqualTo(challenge.getId());
+            softly.assertThat(events.getFirst().memberIds())
+                    .containsExactlyInAnyOrder(completed.getId(), failed.getId());
+        });
+    }
+
+    @Test
+    void 시작된_챌린지에_신청하면_신청한_회원으로_참여_이벤트를_발행한다() {
+        // given
+        LocalDate today = LocalDate.of(2026, 1, 5);
+        clock.setDate(today);
+        Member member = saveMember("진행중신청회원", "challenge-joined-started");
+        Challenge challenge = saveChallengeWithNewsletter("진행중신청챌린지", today, today.plusDays(10), 10, member);
+        challengeTeamRepository.save(TestFixture.createChallengeTeam(challenge.getId(), 0));
+
+        // when
+        challengeService.applyChallenge(challenge.getId(), member);
+
+        // then
+        List<ChallengeJoinedEvent> events = applicationEvents.stream(ChallengeJoinedEvent.class).toList();
+        assertSoftly(softly -> {
+            softly.assertThat(events).hasSize(1);
+            softly.assertThat(events.getFirst().challengeId()).isEqualTo(challenge.getId());
+            softly.assertThat(events.getFirst().memberIds()).containsExactly(member.getId());
+        });
+    }
+
+    @Test
+    void 시작_전_챌린지에_신청하면_참여_이벤트를_발행하지_않는다() {
+        // given
+        LocalDate today = LocalDate.of(2026, 1, 5);
+        clock.setDate(today);
+        Member member = saveMember("사전신청이벤트회원", "challenge-joined-early");
+        Challenge challenge = saveChallengeWithNewsletter(
+                "사전신청이벤트챌린지", today.plusDays(1), today.plusDays(10), 10, member);
+
+        // when
+        challengeService.applyChallenge(challenge.getId(), member);
+
+        // then
+        assertThat(applicationEvents.stream(ChallengeJoinedEvent.class)).isEmpty();
+    }
+
+    @Test
+    void 그날_시작하는_챌린지마다_참여자_전원으로_참여_이벤트를_발행한다() {
+        // given
+        LocalDate today = LocalDate.of(2026, 1, 5);
+        Challenge first = challengeRepository.save(
+                TestFixture.createChallenge("오늘시작1", today, today.plusDays(10), 10, 1L));
+        Challenge second = challengeRepository.save(
+                TestFixture.createChallenge("오늘시작2", today, today.plusDays(10), 10, 1L));
+        Challenge tomorrow = challengeRepository.save(
+                TestFixture.createChallenge("내일시작", today.plusDays(1), today.plusDays(10), 10, 1L));
+        Member a = saveMember("시작참여A", "challenge-joined-a");
+        Member b = saveMember("시작참여B", "challenge-joined-b");
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(first.getId(), a.getId(), 0));
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(first.getId(), b.getId(), 0));
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(second.getId(), a.getId(), 0));
+        challengeParticipantRepository.save(TestFixture.createChallengeParticipant(tomorrow.getId(), b.getId(), 0));
+
+        // when
+        challengeService.publishJoinedEventsForChallengesStartingOn(today);
+
+        // then
+        List<ChallengeJoinedEvent> events = applicationEvents.stream(ChallengeJoinedEvent.class).toList();
+        assertSoftly(softly -> {
+            softly.assertThat(events).extracting(ChallengeJoinedEvent::challengeId)
+                    .containsExactlyInAnyOrder(first.getId(), second.getId());
+            softly.assertThat(events).filteredOn(event -> event.challengeId().equals(first.getId()))
+                    .flatExtracting(ChallengeJoinedEvent::memberIds)
+                    .containsExactlyInAnyOrder(a.getId(), b.getId());
+            softly.assertThat(events).filteredOn(event -> event.challengeId().equals(second.getId()))
+                    .flatExtracting(ChallengeJoinedEvent::memberIds)
+                    .containsExactly(a.getId());
+        });
     }
 
     @Test

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class BomiUnlockService {
 
     private final Map<BomiUnlockType, BomiUnlockJudge> judges;
@@ -40,7 +41,6 @@ public class BomiUnlockService {
         this.clock = clock;
     }
 
-    @Transactional
     public void unlock(BomiUnlockType type, Collection<Long> memberIds) {
         if (memberIds.isEmpty()) {
             return;

@@ -20,7 +20,9 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import me.bombom.api.v1.article.dto.response.QArticleResponse;
+import me.bombom.api.v1.bookmark.dto.response.BookmarkCountPerNewsletterResponse;
 import me.bombom.api.v1.bookmark.dto.response.BookmarkResponse;
+import me.bombom.api.v1.bookmark.dto.response.QBookmarkCountPerNewsletterResponse;
 import me.bombom.api.v1.bookmark.dto.response.QBookmarkResponse;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
@@ -47,19 +49,26 @@ public class BookmarkRepositoryImpl implements CustomBookmarkRepository {
         return PageableExecutionUtils.getPage(content, pageable, totalQuery::fetchOne);
     }
 
+    /**
+     * 회원의 북마크 수를 뉴스레터별로 한 번에 센다. 북마크가 없는 뉴스레터는 결과에 없다.
+     * 이전에는 뉴스레터마다 count를 따로 불러 뉴스레터 수만큼 쿼리가 나갔다.
+     * 순서는 이전 응답(newsletterRepository.findAll() 순서)과 같게 뉴스레터 id 오름차순이다.
+     */
     @Override
-    public int countAllByMemberIdAndNewsletterId(Long memberId, Long newsletterId) {
-        Long count = jpaQueryFactory.select(bookmark.count())
+    public List<BookmarkCountPerNewsletterResponse> countPerNewsletter(Long memberId) {
+        return jpaQueryFactory.select(new QBookmarkCountPerNewsletterResponse(
+                        newsletter.id,
+                        newsletter.name,
+                        newsletter.imageUrl,
+                        bookmark.count().intValue()
+                ))
                 .from(bookmark)
                 .join(article).on(bookmark.articleId.eq(article.id))
-                .join(newsletter).on(article.newsletterId.eq(newsletterId))
+                .join(newsletter).on(article.newsletterId.eq(newsletter.id))
                 .where(createMemberWhereClause(memberId))
-                .where(createNewsletterIdWhereClause(newsletterId))
-                .fetchOne();
-
-        return Optional.ofNullable(count)
-                .orElse(0L)
-                .intValue();
+                .groupBy(newsletter.id, newsletter.name, newsletter.imageUrl)
+                .orderBy(newsletter.id.asc())
+                .fetch();
     }
 
     private JPAQuery<Long> getTotalQuery(Long memberId, Long newsletterId) {

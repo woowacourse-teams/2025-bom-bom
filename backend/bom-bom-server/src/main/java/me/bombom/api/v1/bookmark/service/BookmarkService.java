@@ -15,7 +15,6 @@ import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorContextKeys;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.member.domain.Member;
-import me.bombom.api.v1.newsletter.repository.NewsletterRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,7 +29,6 @@ public class BookmarkService {
 
     private final BookmarkRepository bookmarkRepository;
     private final ArticleRepository articleRepository;
-    private final NewsletterRepository newsletterRepository;
 
     public Page<BookmarkResponse> getBookmarks(Long id, Long newsletterId, Pageable pageable) {
         return bookmarkRepository.findBookmarks(id, newsletterId, pageable);
@@ -69,18 +67,10 @@ public class BookmarkService {
     }
 
     public BookmarkNewsletterStatisticsResponse getBookmarkNewsletterStatistics(Member member) {
-        List<BookmarkCountPerNewsletterResponse> countResponse = newsletterRepository.findAll()
-                .stream()
-                .map(newsletter -> {
-                    int count = bookmarkRepository.countAllByMemberIdAndNewsletterId(member.getId(),
-                            newsletter.getId());
-                    return BookmarkCountPerNewsletterResponse.of(newsletter, count);
-                })
-                .filter(response -> response.bookmarkCount() > 0)
-                .toList();
+        List<BookmarkCountPerNewsletterResponse> countResponse = bookmarkRepository.countPerNewsletter(member.getId());
 
         int totalCount = countResponse.stream()
-                .mapToInt(response -> (int) response.bookmarkCount())
+                .mapToInt(BookmarkCountPerNewsletterResponse::bookmarkCount)
                 .sum();
 
         return BookmarkNewsletterStatisticsResponse.of(totalCount, countResponse);

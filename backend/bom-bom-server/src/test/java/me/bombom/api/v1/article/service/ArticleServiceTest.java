@@ -29,6 +29,9 @@ import me.bombom.api.v1.bookmark.repository.BookmarkRepository;
 import me.bombom.api.v1.common.exception.CIllegalArgumentException;
 import me.bombom.api.v1.common.exception.ErrorDetail;
 import me.bombom.api.v1.common.exception.UnauthorizedException;
+import me.bombom.api.v1.highlight.domain.Color;
+import me.bombom.api.v1.highlight.domain.Highlight;
+import me.bombom.api.v1.highlight.domain.HighlightLocation;
 import me.bombom.api.v1.highlight.repository.HighlightRepository;
 import me.bombom.api.v1.member.domain.Member;
 import me.bombom.api.v1.member.domain.Role;
@@ -954,6 +957,60 @@ class ArticleServiceTest {
             softly.assertThat(remainingArticles)
                     .extracting(Article::getId)
                     .contains(bookmarkedArticle.getId());
+        });
+    }
+
+    @Test
+    void 하이라이트가_있는_아티클은_초과_정리에서_제외한다() {
+        // given
+        Newsletter newsletter = newsletters.getFirst();
+
+        Article highlightedArticle = TestFixture.createArticle(
+                "하이라이트 아티클",
+                member.getId(),
+                newsletter.getId(),
+                BASE_TIME.minusDays(100)
+        );
+        articleRepository.save(highlightedArticle);
+        highlightRepository.save(Highlight.builder()
+                .highlightLocation(new HighlightLocation(0, "div[0]/p[0]", 10, "div[0]/p[0]"))
+                .memberId(member.getId())
+                .newsletterId(newsletter.getId())
+                .articleId(highlightedArticle.getId())
+                .title(highlightedArticle.getTitle())
+                .color(Color.from("#ffeb3b"))
+                .text("하이라이트")
+                .memo("메모")
+                .build());
+
+        List<Article> additionalArticles = IntStream.range(0, 505)
+                .mapToObj(index -> TestFixture.createArticle(
+                        "bulk " + index,
+                        member.getId(),
+                        newsletter.getId(),
+                        BASE_TIME.plusMinutes(index)))
+                .toList();
+        articleRepository.saveAll(additionalArticles);
+
+        long articleCountBefore = articleRepository.findAll().stream()
+                .filter(article -> article.getMemberId().equals(member.getId()))
+                .count();
+
+        // when
+        int deletedCount = articleService.cleanupExcessArticles(1000, 500);
+
+        List<Article> remainingArticles = articleRepository.findAll().stream()
+                .filter(article -> article.getMemberId().equals(member.getId()))
+                .toList();
+
+        // then
+        assertSoftly(softly -> {
+            softly.assertThat(deletedCount).isEqualTo(articleCountBefore - 1 - 500);
+            softly.assertThat(remainingArticles).hasSize(501);
+            softly.assertThat(remainingArticles)
+                    .extracting(Article::getId)
+                    .contains(highlightedArticle.getId());
+            softly.assertThat(highlightRepository.findAllByArticleId(highlightedArticle.getId())).hasSize(1);
         });
     }
 

@@ -121,6 +121,11 @@ public interface ArticleRepository extends JpaRepository<Article, Long>, CustomA
                 JOIN role r ON r.id = m.role_id
                 LEFT JOIN bookmark b ON b.article_id = a.id AND b.member_id = a.member_id
                 WHERE b.id IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM highlight h
+                      WHERE h.article_id = a.id
+                  )
                   AND r.authority IN ('ADMIN', 'USER')
             ) ranked
             WHERE ranked.row_num > ranked.keep_limit
